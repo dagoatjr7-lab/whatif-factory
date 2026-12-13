@@ -1,0 +1,32 @@
+{
+  "title": "What If the Moon Vanished Tonight?",
+  "on_screen_hook": "The Moon is gone.",
+  "mood": "eerie",
+  "writer": "claude",
+  "scenes": [
+    {"text": "Tonight, the Moon disappears. No explosion. It's just... gone.", "visual": "empty night sky over a calm ocean where the full moon used to be, faint outline of light fading", "type": "ai", "sfx": "boom", "emphasis": true},
+    {"text": "At first, you wouldn't feel a thing. But look up, and the night is darker than any human has ever seen.", "visual": "person standing on a hill looking up at an extremely dark starry sky, no moon", "type": "ai"},
+    {"text": "By morning, the oceans notice.", "visual": "ocean waves at dawn on a rocky coastline", "type": "stock", "stock_query": "ocean waves dawn", "sfx": "whoosh"},
+    {"text": "The Moon drives most of Earth's tides. Without it, only the Sun pulls the water, and tides shrink to about a third.", "visual": "harbor with boats sitting in very shallow water at low tide", "type": "ai"},
+    {"text": "Coastal life that depends on tides starts to struggle.", "visual": "tide pool with crabs and starfish drying out under the sun", "type": "stock", "stock_query": "tide pool crab"},
+    {"text": "But the real danger is slower.", "visual": "planet earth seen from space, slowly rotating, dramatic lighting", "type": "ai", "sfx": "riser"},
+    {"text": "The Moon steadies Earth's tilt.", "visual": "earth in space with a glowing axis line through the poles", "type": "ai"},
+    {"text": "Without it, over millions of years,", "visual": "earth tilting dramatically sideways in space", "type": "ai"},
+    {"text": "that tilt could swing wildly.", "visual": "violent storm clouds swirling over a frozen landscape", "type": "ai", "emphasis": true},
+    {"text": "Seasons turning extreme.", "visual": "desert dunes covered in snow under a strange sky", "type": "ai"},
+    {"text": "And here's the twist. The Moon is already leaving us.", "visual": "the moon drifting away from earth in deep space, cinematic", "type": "ai", "sfx": "boom", "emphasis": true},
+    {"text": "Lasers bounced off mirrors left by Apollo astronauts show it drifts about four centimetres farther away every single year.", "visual": "green laser beam shooting from an observatory dome toward the moon at night", "type": "ai"}
+  ],
+  "claims": [
+    {"claim": "The Moon is the main driver of Earth's tides; solar tides are roughly half as strong as lunar ones", "source": "https://en.wikipedia.org/wiki/Tide"},
+    {"claim": "The Moon stabilises Earth's axial tilt; without it the obliquity could vary chaotically over long timescales", "source": "https://en.wikipedia.org/wiki/Axial_tilt"},
+    {"claim": "Lunar Laser Ranging using Apollo retroreflectors shows the Moon recedes about 3.8 cm per year", "source": "https://en.wikipedia.org/wiki/Lunar_Laser_Ranging_experiments"}
+  ],
+  "hashtags": ["whatif", "space", "moon", "science", "earth"],
+  "captions": {
+    "youtube_title": "What If the Moon Vanished Tonight? 🌑",
+    "youtube_description": "The Moon does far more than light up the night. Here's what would happen to Earth without it, and why it's slowly leaving.",
+    "tiktok": "The twist is real 🌑 Would you notice first?",
+    "instagram": "What if the Moon vanished tonight? 🌑 What do you think would change first?"
+  }
+}
