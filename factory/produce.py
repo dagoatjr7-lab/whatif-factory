@@ -50,7 +50,9 @@ def produce(script_path: Path, notify_owner: bool = True) -> Path:
                         str(work / "voice.wav")], check=True)
         wav, log["voice"] = work / "voice.wav", "test-file"
     else:
-        wav = voice.narrate(text, work, log)
+        siblings = sorted(x.name for x in script_path.parent.glob("*.json"))
+        slot = siblings.index(script_path.name) if script_path.name in siblings else 0
+        wav = voice.narrate(text, work, log, slot)
     total = duration(wav) + 0.8
 
     # 2. timing

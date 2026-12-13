@@ -3,7 +3,7 @@
 The budget guard asks ElevenLabs how many credits are used, and refuses if
 this video would push usage past either:
   * 90% of the monthly allowance (hard stop), or
-  * today's fair share of that 90% (so credits last the whole month).
+  * today's share of what's left (remaining credits / days to reset).
 If refused, the free Kokoro voice is used instead. ElevenLabs is never
 allowed to go into paid overage.
 """
@@ -20,7 +20,14 @@ API = "https://api.elevenlabs.io/v1"
 PERIOD_SECONDS = 30 * 24 * 3600
 
 
-def eleven_budget_ok(text: str) -> tuple[bool, str]:
+def eleven_budget_ok(text: str, slot: int) -> tuple[bool, str]:
+    """slot = this video's position (0, 1, 2...) among today's scripts.
+
+    Remaining credits (up to the 90% cap) are spread evenly over the days
+    left until the monthly reset. That gives a daily allowance, which covers
+    the first N videos of each day; later slots use the free voice. Because
+    the slot number decides, parallel renders can't overspend together.
+    """
     key = config.env("ELEVENLABS_API_KEY")
     if not key:
         return False, "no ElevenLabs key"
@@ -35,13 +42,15 @@ def eleven_budget_ok(text: str) -> tuple[bool, str]:
     reset = sub.get("next_character_count_reset_unix") or (time.time() + PERIOD_SECONDS)
     cost = len(text) * config.ELEVEN_CREDITS_PER_CHAR
     cap = limit * config.ELEVEN_MAX_FRACTION
-    elapsed = 1 - max(0.0, reset - time.time()) / PERIOD_SECONDS
-    pace_cap = cap * min(1.0, max(0.0, elapsed) + 1 / 30)   # up to and including today's share
     if used + cost > cap:
         return False, f"monthly cap reached ({used}/{limit})"
-    if used + cost > pace_cap:
-        return False, f"today's share used ({used:.0f} > pace {pace_cap:.0f})"
-    return True, f"ok ({used}+{cost:.0f} of {limit})"
+    days_left = max(1.0, (reset - time.time()) / 86400)
+    per_day = (cap - used) / days_left
+    per_video = max(cost, config.ELEVEN_EST_COST_PER_VIDEO)
+    allowed = int(per_day // per_video)
+    if slot >= allowed:
+        return False, f"slot {slot} >= {allowed} ElevenLabs videos/day affordable"
+    return True, f"ok slot {slot}/{allowed} ({used}+{cost:.0f} of {limit})"
 
 
 def eleven_tts(text: str, out_mp3: Path) -> None:
@@ -69,10 +78,10 @@ def kokoro_tts(text: str, out_wav: Path) -> None:
     sf.write(out_wav, np.concatenate(parts), 24000)
 
 
-def narrate(text: str, workdir: Path, log: dict) -> Path:
+def narrate(text: str, workdir: Path, log: dict, slot: int = 0) -> Path:
     """Make narration audio and return a WAV path (48 kHz)."""
     raw = None
-    ok, why = eleven_budget_ok(text)
+    ok, why = eleven_budget_ok(text, slot)
     log["eleven_check"] = why
     if ok:
         try:

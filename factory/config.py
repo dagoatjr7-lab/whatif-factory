@@ -31,6 +31,7 @@ ELEVEN_CREDITS_PER_CHAR = 0.5
 ELEVEN_VOICE_ID = os.getenv("ELEVEN_VOICE_ID") or "pNInz6obpgDQGcFmaJgB"  # "Adam"; owner can change
 # Never use more than this share of the monthly allowance (hard stop):
 ELEVEN_MAX_FRACTION = 0.90
+ELEVEN_EST_COST_PER_VIDEO = 450   # ~900 characters x 0.5 credit
 KOKORO_VOICE = os.getenv("KOKORO_VOICE", "am_michael")  # free fallback voice
 
 # ---------------------------------------------------------------- AI MODELS (backup writer)
