@@ -36,6 +36,7 @@ KOKORO_VOICE = os.getenv("KOKORO_VOICE", "am_michael")  # free fallback voice
 # ---------------------------------------------------------------- AI MODELS (backup writer)
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-flash-latest")
 GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
+CF_TEXT_MODEL = os.getenv("CF_TEXT_MODEL", "@cf/openai/gpt-oss-20b")
 CF_IMAGE_MODEL = os.getenv("CF_IMAGE_MODEL", "@cf/black-forest-labs/flux-1-schnell")
 
 # ---------------------------------------------------------------- CAPTIONS

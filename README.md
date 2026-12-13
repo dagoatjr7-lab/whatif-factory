@@ -6,7 +6,7 @@ to your phone for approval. **Your PC can be off.** Nothing is ever published wi
 ## How a day works
 1. **About 09:00 UTC**: the Claude cloud scheduled task (your Claude Pro plan) writes up to 10 scripts and saves them in `queue/<date>/`.
 2. **The moment they're saved**, GitHub Actions (`render.yml`) starts one cloud computer per video and makes the MP4s.
-3. **11:17 UTC**: the backup writer (`write.yml`, free Gemini/Groq) fills any missing scripts, so there are always 10.
+3. **11:17 UTC**: the backup writer (`write.yml`, free Cloudflare AI) fills any missing scripts, so there are always 10.
 4. Each finished video arrives in **Telegram** with Approve / Reject / Redo buttons. Files are kept 30 days in GitHub Actions ("Artifacts").
 
 ## Folders
@@ -33,9 +33,8 @@ GitHub → **Actions** → **Render videos** → **Run workflow** → type a scr
 |---|---|
 | `ELEVENLABS_API_KEY` | elevenlabs.io → Developers → API Keys (set a credit limit on the key) |
 | `CF_ACCOUNT_ID`, `CF_API_TOKEN` | Cloudflare dashboard → Workers AI → "Use REST API" |
-| `PEXELS_API_KEY` | pexels.com/api |
-| `GEMINI_API_KEY` | aistudio.google.com → Get API key |
-| `GROQ_API_KEY` | console.groq.com → API Keys |
+| `PIXABAY_API_KEY` | pixabay.com/api/docs (shown when logged in) |
+| `GEMINI_API_KEY`, `GROQ_API_KEY`, `PEXELS_API_KEY` | optional extras; not needed |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | @BotFather in Telegram (see the setup guide) |
 
 Variable (not secret): `ELEVEN_VOICE_ID`, the ElevenLabs voice to use.

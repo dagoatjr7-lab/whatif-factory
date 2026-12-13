@@ -1,4 +1,4 @@
-"""Backup AI writer: Google Gemini free tier, then Groq free tier.
+"""Backup AI writer: Gemini / Groq free tiers if keys exist, else Cloudflare Workers AI (free daily quota).
 
 (The main writer is the Claude Code cloud scheduled task, which uses the
 owner's Claude Pro plan. This module is used when Claude's scripts are
@@ -43,6 +43,26 @@ def _groq(prompt: str) -> str:
     return r.json()["choices"][0]["message"]["content"]
 
 
+def _cloudflare(prompt: str) -> str:
+    acct, token = config.env("CF_ACCOUNT_ID"), config.env("CF_API_TOKEN")
+    if not (acct and token):
+        raise RuntimeError("no Cloudflare keys")
+    r = requests.post(
+        f"https://api.cloudflare.com/client/v4/accounts/{acct}/ai/run/{config.CF_TEXT_MODEL}",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"messages": [{"role": "system", "content": "Reply with valid JSON only."},
+                           {"role": "user", "content": prompt}], "max_tokens": 3000},
+        timeout=180,
+    )
+    r.raise_for_status()
+    res = r.json()["result"]
+    if isinstance(res, dict) and "response" in res:
+        out = res["response"]
+        return out if isinstance(out, str) else json.dumps(out)
+    # OpenAI-style result (used by some models)
+    return res["choices"][0]["message"]["content"]
+
+
 def _parse(text: str) -> dict:
     text = text.strip()
     m = re.search(r"\{.*\}", text, re.S)
@@ -52,7 +72,7 @@ def _parse(text: str) -> dict:
 def ask_json(prompt: str) -> dict:
     errors = []
     for attempt in range(2):
-        for fn in (_gemini, _groq):
+        for fn in (_gemini, _groq, _cloudflare):
             try:
                 return _parse(fn(prompt))
             except Exception as e:

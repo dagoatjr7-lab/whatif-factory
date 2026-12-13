@@ -1,8 +1,8 @@
 """Get one visual per scene.
 
 Order of preference per scene:
-  scene type "stock" -> Pexels portrait video -> AI image -> generated art
-  scene type "ai"    -> AI image (Cloudflare FLUX) -> Pexels photo -> generated art
+  scene type "stock" -> Pixabay/Pexels video -> AI image -> generated art
+  scene type "ai"    -> AI image (Cloudflare FLUX) -> Pixabay/Pexels photo -> generated art
 Generated art (gradient + glow) means a video is never blocked by a
 missing image.
 """
@@ -29,7 +29,7 @@ def cloudflare_image(prompt: str, out: Path) -> bool:
         r = requests.post(
             f"https://api.cloudflare.com/client/v4/accounts/{acct}/ai/run/{config.CF_IMAGE_MODEL}",
             headers={"Authorization": f"Bearer {token}"},
-            json={"prompt": f"{prompt}, {STYLE}", "steps": 6},
+            json={"prompt": f"{prompt}, {STYLE}", "steps": 4},
             timeout=120,
         )
         if r.status_code != 200:
@@ -111,21 +111,64 @@ def generated_art(seed: str, out: Path) -> None:
     img.save(out, quality=95)
 
 
+def _pixabay(kind: str, query: str) -> list:
+    key = config.env("PIXABAY_API_KEY")
+    if not key:
+        return []
+    url = "https://pixabay.com/api/videos/" if kind == "video" else "https://pixabay.com/api/"
+    params = {"key": key, "q": query[:100], "per_page": 15, "safesearch": "true"}
+    if kind == "photo":
+        params.update(image_type="photo", orientation="vertical")
+    try:
+        r = requests.get(url, params=params, timeout=30)
+        return r.json().get("hits", []) if r.status_code == 200 else []
+    except Exception:
+        return []
+
+
+def pixabay_video(query: str, out: Path, used: set) -> bool:
+    for v in _pixabay("video", query):
+        pid = f"pxb{v['id']}"
+        if pid in used or v.get("duration", 0) < 4:
+            continue
+        files = [f for f in v.get("videos", {}).values() if f.get("url") and f.get("height", 0) >= 720]
+        if not files:
+            continue
+        best = max(files, key=lambda f: min(f["height"], 1920))
+        if _download(best["url"], out):
+            used.add(pid)
+            return True
+    return False
+
+
+def pixabay_photo(query: str, out: Path, used: set) -> bool:
+    for p in _pixabay("photo", query):
+        pid = f"pxb{p['id']}"
+        if pid in used:
+            continue
+        if _download(p.get("largeImageURL", ""), out):
+            used.add(pid)
+            return True
+    return False
+
+
 def get_visual(scene: dict, idx: int, workdir: Path, used: set, log: list) -> Path:
     base = workdir / f"scene_{idx:02d}"
     prompt = scene.get("visual", "")
     query = scene.get("stock_query") or prompt[:60]
     if scene.get("type") == "stock":
-        if pexels_video(query, base.with_suffix(".mp4"), used):
-            log.append("pexels-video")
-            return base.with_suffix(".mp4")
+        for name, fn in (("pixabay-video", pixabay_video), ("pexels-video", pexels_video)):
+            if fn(query, base.with_suffix(".mp4"), used):
+                log.append(name)
+                return base.with_suffix(".mp4")
     img = base.with_suffix(".jpg")
     if cloudflare_image(prompt, img):
         log.append("flux")
         return img
-    if pexels_photo(query, img, used):
-        log.append("pexels-photo")
-        return img
+    for name, fn in (("pixabay-photo", pixabay_photo), ("pexels-photo", pexels_photo)):
+        if fn(query, img, used):
+            log.append(name)
+            return img
     generated_art(prompt + str(idx), img)
     log.append("generated-art")
     return img
