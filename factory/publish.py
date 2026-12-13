@@ -297,6 +297,7 @@ def main(argv=None) -> int:
         mark_published(a.id, a.platform, a.remote_id)
         return 0
     if a.check or not a.platform:
+        return check()
     if not a.file or not a.file.is_file():
         print("--file must point at a finished video", file=sys.stderr)
         return 2
