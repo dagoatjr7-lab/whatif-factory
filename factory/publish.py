@@ -1,0 +1,244 @@
+"""Publishing adapters, behind the lock and off by default.
+
+`config.PUBLISHING_ENABLED` is the first of the three locks. While it is
+False, every function here refuses before it touches the network, so this
+module cannot post anything even if it is called by mistake.
+
+Two adapters, matching docs/connecting-accounts.md:
+
+  tiktok   Content Posting API, `video.upload` scope. The video lands in the
+           account's TikTok inbox as a draft and the owner taps Post. This
+           works before any app audit, so it is the first real posting path.
+  youtube  Data API v3 resumable upload. An unaudited API project can only
+           upload private videos, so the default privacy here is `private`.
+
+Check what is wired up without posting anything:
+
+    python -m factory.publish --check
+
+Post one file (only works once the lock is flipped):
+
+    python -m factory.publish --platform tiktok --file out/sunwest/final.mp4 \
+        --title "What If the Sun Rose in the West?"
+
+Secrets, never in the repo:
+    TIKTOK_CLIENT_KEY, TIKTOK_CLIENT_SECRET, TIKTOK_REFRESH_TOKEN
+    YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET, YOUTUBE_REFRESH_TOKEN
+"""
+import argparse
+import json
+import math
+import sys
+from pathlib import Path
+
+import requests
+
+from . import config
+
+TIKTOK_TOKEN_URL = "https://open.tiktokapis.com/v2/oauth/token/"
+TIKTOK_INBOX_URL = "https://open.tiktokapis.com/v2/post/publish/inbox/video/init/"
+GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
+YOUTUBE_UPLOAD_URL = (
+    "https://www.googleapis.com/upload/youtube/v3/videos"
+    "?uploadType=resumable&part=snippet,status"
+)
+
+# TikTok requires 5 MB .. 64 MB per chunk; the last chunk may be smaller.
+CHUNK = 50 * 1024 * 1024
+TIMEOUT = 600
+
+
+class PublishOff(RuntimeError):
+    """Raised when something tries to publish while the lock is closed."""
+
+
+def _guard() -> None:
+    """Both locks, checked before any network call."""
+    if not config.PUBLISHING_ENABLED:
+        raise PublishOff("Publishing is off: PUBLISHING_ENABLED is False")
+    if config.STOP_FILE.exists():
+        raise PublishOff("The STOP file exists, so nothing runs.")
+
+
+def _secret(*names: str) -> dict:
+    return {n: config.env(n) for n in names if config.env(n)}
+
+
+def check() -> int:
+    """Print what is configured. Never posts, never prints secret values."""
+    print(f"publishing lock: {'OPEN' if config.PUBLISHING_ENABLED else 'closed'}")
+    print(f"stop file:       {'present' if config.STOP_FILE.exists() else 'absent'}")
+    routes = {
+        "tiktok (inbox draft)": (
+            "TIKTOK_CLIENT_KEY",
+            "TIKTOK_CLIENT_SECRET",
+            "TIKTOK_REFRESH_TOKEN",
+        ),
+        "youtube (private until audited)": (
+            "YOUTUBE_CLIENT_ID",
+            "YOUTUBE_CLIENT_SECRET",
+            "YOUTUBE_REFRESH_TOKEN",
+        ),
+    }
+    ready = []
+    for route, names in routes.items():
+        have = _secret(*names)
+        missing = [n for n in names if n not in have]
+        print(f"{route:34} {'ready' if not missing else 'missing: ' + ', '.join(missing)}")
+        if not missing:
+            ready.append(route.split()[0])
+    if not config.PUBLISHING_ENABLED:
+        print("\nNothing can post until config.PUBLISHING_ENABLED is True.")
+    elif not ready:
+        print("\nNo platform has credentials yet; see docs/connecting-accounts.md.")
+    else:
+        print(f"\nPlayable routes: {', '.join(ready)}")
+    return 0 if ready and config.PUBLISHING_ENABLED else 1
+
+
+def _tiktok_token() -> str:
+    r = requests.post(
+        TIKTOK_TOKEN_URL,
+        data={
+            "client_key": config.env("TIKTOK_CLIENT_KEY"),
+            "client_secret": config.env("TIKTOK_CLIENT_SECRET"),
+            "grant_type": "refresh_token",
+            "refresh_token": config.env("TIKTOK_REFRESH_TOKEN"),
+        },
+        timeout=60,
+    )
+    r.raise_for_status()
+    body = r.json()
+    if "access_token" not in body:
+        raise RuntimeError(f"TikTok token exchange failed: {body}")
+    return body["access_token"]
+
+
+def tiktok_inbox(path: Path, title: str) -> str:
+    """Upload to the TikTok inbox as a draft. The owner taps Post."""
+    _guard()
+    size = path.stat().st_size
+    chunks = max(1, math.ceil(size / CHUNK))
+    token = _tiktok_token()
+    r = requests.post(
+        TIKTOK_INBOX_URL,
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "source_info": {
+                "source": "FILE_UPLOAD",
+                "video_size": size,
+                "chunk_size": CHUNK,
+                "total_chunk_count": chunks,
+            }
+        },
+        timeout=60,
+    )
+    r.raise_for_status()
+    body = r.json()
+    if body.get("error", {}).get("code") not in (None, "ok"):
+        raise RuntimeError(f"TikTok init failed: {body['error']}")
+    upload_url = body["data"]["upload_url"]
+    publish_id = body["data"]["publish_id"]
+
+    with path.open("rb") as f:
+        for i in range(chunks):
+            blob = f.read(CHUNK)
+            start = i * CHUNK
+            end = start + len(blob) - 1
+            put = requests.put(
+                upload_url,
+                headers={
+                    "Content-Type": "video/mp4",
+                    "Content-Length": str(len(blob)),
+                    "Content-Range": f"bytes {start}-{end}/{size}",
+                },
+                data=blob,
+                timeout=TIMEOUT,
+            )
+            put.raise_for_status()
+
+    print(f"tiktok draft ready: publish_id={publish_id} title={title!r}")
+    return publish_id
+
+
+def _youtube_token() -> str:
+    r = requests.post(
+        GOOGLE_TOKEN_URL,
+        data={
+            "client_id": config.env("YOUTUBE_CLIENT_ID"),
+            "client_secret": config.env("YOUTUBE_CLIENT_SECRET"),
+            "refresh_token": config.env("YOUTUBE_REFRESH_TOKEN"),
+            "grant_type": "refresh_token",
+        },
+        timeout=60,
+    )
+    r.raise_for_status()
+    return r.json()["access_token"]
+
+
+def youtube_upload(
+    path: Path, title: str, description: str = "", privacy: str = "private"
+) -> str:
+    """Resumable upload. Private by default; public needs the API audit."""
+    _guard()
+    if privacy not in {"private", "unlisted", "public"}:
+        raise ValueError(f"bad privacy {privacy!r}")
+    token = _youtube_token()
+    meta = {
+        "snippet": {"title": title[:100], "description": description[:5000]},
+        "status": {"privacyStatus": privacy, "selfDeclaredMadeForKids": False},
+    }
+    start = requests.post(
+        YOUTUBE_UPLOAD_URL,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json; charset=UTF-8",
+            "X-Upload-Content-Type": "video/mp4",
+            "X-Upload-Content-Length": str(path.stat().st_size),
+        },
+        data=json.dumps(meta),
+        timeout=60,
+    )
+    start.raise_for_status()
+    session = start.headers["Location"]
+    with path.open("rb") as f:
+        up = requests.put(
+            session,
+            headers={"Content-Type": "video/mp4"},
+            data=f,
+            timeout=TIMEOUT,
+        )
+    up.raise_for_status()
+    video_id = up.json()["id"]
+    print(f"youtube uploaded ({privacy}): https://youtu.be/{video_id}")
+    return video_id
+
+
+def main(argv=None) -> int:
+    p = argparse.ArgumentParser(description="Publish a finished video, if the lock is open.")
+    p.add_argument("--check", action="store_true", help="report configuration and exit")
+    p.add_argument("--platform", choices=["tiktok", "youtube"])
+    p.add_argument("--file", type=Path)
+    p.add_argument("--title", default="")
+    p.add_argument("--description", default="")
+    p.add_argument("--privacy", default="private")
+    a = p.parse_args(argv)
+
+    if a.check or not a.platform:
+        return check()
+    if not a.file or not a.file.is_file():
+        print("--file must point at a finished video", file=sys.stderr)
+        return 2
+    try:
+        if a.platform == "tiktok":
+            tiktok_inbox(a.file, a.title or a.file.stem)
+        else:
+            youtube_upload(a.file, a.title or a.file.stem, a.description, a.privacy)
+    except PublishOff as e:
+        print(f"refused: {e}", file=sys.stderr)
+        return 3
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,110 @@
+name: Publish one approved video
+
+# Manual only, on purpose. Nothing here runs by itself.
+#
+# Two gates before a single byte leaves GitHub:
+#   1. The Approve tap on the video's Telegram card must be the latest
+#      decision in data/approvals.jsonl (the same file the approval desk
+#      writes). A Reject after an Approve blocks it again.
+#   2. factory/config.py PUBLISHING_ENABLED must be True, and the STOP file
+#      must be absent. factory/publish.py refuses otherwise.
+#
+# The video comes from the engine run's artifact, so it never enters git.
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: "tiktok = inbox draft (you tap Post) | youtube = upload"
+        required: true
+        default: "tiktok"
+        type: choice
+        options: [tiktok, youtube]
+      id:
+        description: "Video id as it appears on the Telegram card, e.g. sunwest"
+        required: true
+      run_id:
+        description: "Engine run that produced the video (Actions -> Engine renders -> run number)"
+        required: true
+      title:
+        description: "Caption / title"
+        required: true
+      description:
+        description: "YouTube description (ignored by TikTok)"
+        required: false
+        default: ""
+      privacy:
+        description: "YouTube only: private | unlisted | public"
+        required: false
+        default: "private"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PLATFORM: ${{ inputs.platform }}
+      ID: ${{ inputs.id }}
+      TITLE: ${{ inputs.title }}
+      DESCRIPTION: ${{ inputs.description }}
+      PRIVACY: ${{ inputs.privacy }}
+      TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+      TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+      TIKTOK_REFRESH_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN }}
+      YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+      YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+      YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -q requests
+
+      - name: Refuse unless this video was approved
+        run: |
+          python - <<'PY'
+          import sys
+          from factory import approvals, config
+          vid = config.env("ID")
+          last = next((d for d in reversed(approvals.decisions(vid))
+                       if d.get("action") in ("approve", "reject")), None)
+          if not last or last.get("action") != "approve":
+              print(f"refused: no Approve on record for {vid!r} (last: {last})")
+              sys.exit(1)
+          print(f"approved at {last.get('at') or last.get('ts') or 'unknown time'}")
+          PY
+
+      - name: Fetch the video from the render run
+        uses: actions/download-artifact@v4
+        with:
+          name: episode-${{ inputs.id }}
+          path: out
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Post
+        run: |
+          FILE=$(find out -name final.mp4 -print -quit)
+          echo "file: $FILE"
+          python -m factory.publish --platform "$PLATFORM" --file "$FILE" \
+            --title "$TITLE" --description "$DESCRIPTION" --privacy "$PRIVACY"
+
+      - name: Tell the owner
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          python - <<'PY'
+          import os
+          from factory import notify
+          ok = (os.environ.get("JOB_STATUS") or "").lower() == "success"
+          line = (f"Posted to {os.environ.get('PLATFORM')}: {os.environ.get('TITLE')}"
+                  if ok else f"Publish did not happen for {os.environ.get('ID')}")
+          link = f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
+          notify.alert(f"{line}\n{link}" if link else line)
+          PY

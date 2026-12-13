@@ -122,3 +122,24 @@ For each platform you want: the client id/secret from step 4 (or the equivalent)
 long-lived token from step 5. Send them through **GitHub Secrets** (Settings → Secrets and variables →
 Actions), not in chat. Then I write `factory/publish.py` with one adapter per platform, behind the lock,
 and you test it on one video with `privacyStatus=private` / `SELF_ONLY` first.
+
+## What is already built
+
+`factory/publish.py` exists now, with a TikTok (inbox draft) and a YouTube (resumable) adapter, and
+`.github/workflows/publish.yml` runs one of them by hand. Nothing can post yet, by design:
+
+```
+python -m factory.publish --check    # what is wired up, no network
+```
+
+To make the first real post, only two things are missing:
+
+1. **Credentials** for one platform, in GitHub Secrets (names are listed in the docstring):
+   `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`, `TIKTOK_REFRESH_TOKEN` for TikTok.
+2. **The lock**: `PUBLISHING_ENABLED = True` in `factory/config.py`, a one-line change I only make
+   when you say "turn publishing on".
+
+Even then, the Publish workflow refuses unless the video's Telegram card was tapped **Approve**
+(the latest decision in `data/approvals.jsonl` must be `approve`). A later Reject blocks it again.
+TikTok lands as a draft in your inbox — you tap Post. YouTube uploads as `private` until the API
+audit clears the project.
