@@ -22,7 +22,7 @@ to your phone for approval. **Your PC can be off.** Nothing is ever published wi
 ## Safety locks
 * `PUBLISHING_ENABLED = False` in `factory/config.py`. No publishing code runs while it's False.
 * ElevenLabs budget guard: never more than 90% of the monthly credits, spread evenly over the month.
-  When a video would cross that line, the free Kokoro voice is used instead.
+  When a video would cross that line, the free voice is used instead (see **Voices** below).
 * Daily hard caps in `factory/config.py`: `MAX_VIDEOS_PER_DAY`, `MAX_ELEVEN_CREDITS_PER_DAY`,
   `MAX_LLM_CALLS_PER_DAY`, plus `MAX_REDOS_PER_VIDEO` for the Redo button. Every paid call is
   counted in `data/costs.jsonl` (`python -m factory.budget status` shows today).
@@ -30,6 +30,28 @@ to your phone for approval. **Your PC can be off.** Nothing is ever published wi
   renders or redos while it exists. `python -m factory.budget resume` removes it. The cloud only
   sees it once it is committed and pushed, so commit `STOP` to halt GitHub Actions.
 * No code path buys anything or turns on a paid plan.
+
+## Voices
+Every video gets the best voice available at that moment, and never renders silent:
+
+1. **ElevenLabs** (paid plan, best quality) while the budget guard allows it. On the Creator plan
+   that is roughly the first 6 videos each day.
+2. **Microsoft Edge neural** (`FREE_VOICE=edge`, the default): free, no key, near-ElevenLabs
+   quality, and it speaks at the pace the new script lengths are written for. It retries 3 times
+   because the service sometimes drops the first request.
+   ⚠️ Microsoft publishes no commercial-use rights for this route, so set the repository variable
+   `FREE_VOICE=kokoro` before the channel is monetised.
+3. **Kokoro** (`FREE_VOICE=kokoro`): runs on the runner, Apache 2.0, unlimited and licence-clean.
+   Also the final floor: if the free fallback fails, Kokoro still speaks, so all 10 daily videos
+   render.
+
+`EDGE_VOICE` (default `en-US-AndrewNeural`) and `EDGE_RATE` (default `+8%`) can be set as
+repository variables to change the free voice. Each video's log records which voice it used, and
+that shows in the Telegram caption.
+
+Because voices speak at different speeds, narration is gently sped up or slowed (at most 12%,
+pitch unchanged) to land inside the 44–62 s target. A script that is far off the mark is still
+reported by QC instead of being stretched.
 
 ## Approve / Reject / Redo
 The buttons on each Telegram video now do something. `approvals.yml` runs every 15 minutes,

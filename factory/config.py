@@ -41,7 +41,17 @@ ELEVEN_VOICE_ID = os.getenv("ELEVEN_VOICE_ID") or "pNInz6obpgDQGcFmaJgB"  # "Ada
 # Never use more than this share of the monthly allowance (hard stop):
 ELEVEN_MAX_FRACTION = 0.90
 ELEVEN_EST_COST_PER_VIDEO = 450   # ~900 characters x 0.5 credit
-KOKORO_VOICE = os.getenv("KOKORO_VOICE", "am_michael")  # free fallback voice
+KOKORO_VOICE = (os.getenv("KOKORO_VOICE") or "am_michael").strip()  # free fallback voice
+
+# Free fallback when ElevenLabs is over budget or its key is broken.
+#   "edge"   = Microsoft Edge neural voices: no key, best free quality, but
+#              Microsoft publishes no commercial rights for this route, so set
+#              FREE_VOICE=kokoro (or use a paid API) before monetising.
+#   "kokoro" = on-machine open voice, Apache 2.0, unlimited and licence-clean.
+# `or` (not a getenv default) because GitHub sets unset variables to "".
+FREE_VOICE = (os.getenv("FREE_VOICE") or "edge").strip().lower()
+EDGE_VOICE = (os.getenv("EDGE_VOICE") or "en-US-AndrewNeural").strip()
+EDGE_RATE = (os.getenv("EDGE_RATE") or "+8%").strip()
 
 # ---------------------------------------------------------------- SPENDING CAPS
 # LOCK 3 of 3. Hard daily ceilings, checked in factory/budget.py before every

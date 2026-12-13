@@ -88,7 +88,11 @@ def produce(script_path: Path, notify_owner: bool = True) -> Path | None:
             "costs": {"eleven_credits": log["eleven_credits"], "ai_calls": 0},
             "posts": package(script, credit)}
     out.with_suffix(".json").write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
-    budget.record("video", credits=log["eleven_credits"], id=vid, voice=log.get("voice"), duration=seconds)
+    # Credits are already recorded by the voice step ("eleven"). The video line
+    # keeps the number for the log but adds no credits, so a local run cannot
+    # count the same spend twice against the daily cap.
+    budget.record("video", credits=0, eleven_credits=log["eleven_credits"], id=vid,
+                  voice=log.get("voice"), duration=seconds)
 
     print(json.dumps({k: v for k, v in log.items()}, ensure_ascii=False))
     if notify_owner:

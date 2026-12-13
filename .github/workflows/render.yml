@@ -56,6 +56,10 @@ jobs:
     env:
       ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
       ELEVEN_VOICE_ID: ${{ vars.ELEVEN_VOICE_ID }}
+      FREE_VOICE: ${{ vars.FREE_VOICE }}
+      EDGE_VOICE: ${{ vars.EDGE_VOICE }}
+      EDGE_RATE: ${{ vars.EDGE_RATE }}
+      KOKORO_VOICE: ${{ vars.KOKORO_VOICE }}
       CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
       CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
       PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
