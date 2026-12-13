@@ -1,0 +1,118 @@
+name: Publish the next approved video
+
+# The repeating half of the owner's post -> next video -> post loop. Every 30
+# minutes each platform picks its most recently approved video that it has not
+# sent before. No approval means no upload. A closed PUBLISHING_ENABLED lock or
+# missing credentials makes the job exit quietly.
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency: publish-next
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [tiktok, youtube]
+    env:
+      PLATFORM: ${{ matrix.platform }}
+      TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+      TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+      TIKTOK_REFRESH_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN }}
+      YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+      YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+      YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -q requests
+
+      - name: Choose the next approved video
+        run: |
+          ID=$(python -m factory.publish --next-id --platform "$PLATFORM")
+          if [ -z "$ID" ]; then
+            echo "Nothing approved and unpublished for $PLATFORM (or the route is locked)."
+            exit 0
+          fi
+          echo "ID=$ID" >> "$GITHUB_ENV"
+
+      - name: Find its successful render
+        if: env.ID != ''
+        run: |
+          python - <<'PY'
+          import json, os, urllib.request
+          repo = os.environ["GITHUB_REPOSITORY"]
+          vid = os.environ["ID"]
+          def get(path):
+              req = urllib.request.Request("https://api.github.com" + path,
+                  headers={"Authorization": "Bearer " + os.environ["GH_TOKEN"],
+                           "Accept": "application/vnd.github+json"})
+              with urllib.request.urlopen(req) as r:
+                  return json.load(r)
+          runs = get(f"/repos/{repo}/actions/runs?per_page=50&status=success")["workflow_runs"]
+          for run in runs:
+              if run["name"] != "Engine renders":
+                  continue
+              arts = get(f"/repos/{repo}/actions/runs/{run['id']}/artifacts")["artifacts"]
+              if any(a["name"] == f"episode-{vid}" and not a["expired"] for a in arts):
+                  print(f"episode-{vid} is in run {run['id']}")
+                  with open(os.environ["GITHUB_ENV"], "a") as f:
+                      f.write(f"RUN_ID={run['id']}\n")
+                  break
+          else:
+              raise SystemExit(f"No unexpired episode-{vid} artifact found")
+          PY
+
+      - name: Download the approved video
+        if: env.ID != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: episode-${{ env.ID }}
+          path: out
+          run-id: ${{ env.RUN_ID }}
+          github-token: ${{ github.token }}
+
+      - name: Post
+        if: env.ID != ''
+        run: |
+          FILE=$(find out -name final.mp4 -print -quit)
+          TITLE=$(python -c "import json,os;print(json.load(open(f\"episodes/{os.environ['ID']}/episode.json\"))[\"title\"])")
+          python -m factory.publish --platform "$PLATFORM" --file "$FILE" --title "$TITLE" --privacy private
+          python -m factory.publish --mark --id "$ID" --platform "$PLATFORM"
+
+      - name: Record that this platform is done
+        if: env.ID != '' && success()
+        run: |
+          git config user.name "whatif-bot"
+          git config user.email "whatif-bot@users.noreply.github.com"
+          git add data/published.jsonl
+          git commit -qm "[skip ci] Published $ID to $PLATFORM"
+          for i in 1 2 3 4; do git pull --rebase -q && git push -q && break; sleep $((i*5)); done
+
+      - name: Tell the owner
+        if: env.ID != '' && always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          python - <<'PY'
+          import os
+          from factory import notify
+          ok = (os.environ.get("JOB_STATUS") or "").lower() == "success"
+          line = (f"Sent {os.environ['ID']} to {os.environ['PLATFORM']}"
+                  if ok else f"Publishing {os.environ['ID']} to {os.environ['PLATFORM']} failed")
+          link = f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
+          notify.alert(f"{line}\n{link}")
+          PY

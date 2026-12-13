@@ -26,8 +26,10 @@ Secrets, never in the repo:
     YOUTUBE_CLIENT_ID, YOUTUBE_CLIENT_SECRET, YOUTUBE_REFRESH_TOKEN
 """
 import argparse
+import datetime as dt
 import json
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -42,6 +44,7 @@ YOUTUBE_UPLOAD_URL = (
     "https://www.googleapis.com/upload/youtube/v3/videos"
     "?uploadType=resumable&part=snippet,status"
 )
+PUBLISHED_FILE = config.DATA_DIR / "published.jsonl"
 
 # TikTok requires 5 MB .. 64 MB per chunk; the last chunk may be smaller.
 CHUNK = 50 * 1024 * 1024
@@ -94,6 +97,61 @@ def check() -> int:
     else:
         print(f"\nPlayable routes: {', '.join(ready)}")
     return 0 if ready and config.PUBLISHING_ENABLED else 1
+
+
+def ready(platform: str) -> bool:
+    """True only when the lock is open and this platform has credentials."""
+    if not config.PUBLISHING_ENABLED or config.STOP_FILE.exists():
+        return False
+    names = {
+        "tiktok": ("TIKTOK_CLIENT_KEY", "TIKTOK_CLIENT_SECRET", "TIKTOK_REFRESH_TOKEN"),
+        "youtube": ("YOUTUBE_CLIENT_ID", "YOUTUBE_CLIENT_SECRET", "YOUTUBE_REFRESH_TOKEN"),
+    }[platform]
+    return all(config.env(n) for n in names)
+
+
+def published_keys() -> set[str]:
+    if not PUBLISHED_FILE.exists():
+        return set()
+    keys = set()
+    for line in PUBLISHED_FILE.read_text(encoding="utf-8").splitlines():
+        try:
+            row = json.loads(line)
+            keys.add(f"{row.get('platform')}:{row.get('id')}")
+        except (json.JSONDecodeError, TypeError):
+            continue
+    return keys
+
+
+def next_approved(platform: str) -> str:
+    """Most recently approved video not yet sent to this platform."""
+    if not ready(platform):
+        return ""
+    from . import approvals
+
+    sent = published_keys()
+    seen = set()
+    for row in reversed(approvals.decisions()):
+        vid = str(row.get("id", ""))
+        action = row.get("action")
+        if not vid or vid in seen or action not in {"approve", "reject"}:
+            continue
+        seen.add(vid)
+        if not (config.ROOT / "episodes" / vid / "episode.json").is_file():
+            continue
+        if action == "approve" and f"{platform}:{vid}" not in sent:
+            return vid
+    return ""
+
+
+def mark_published(vid: str, platform: str, remote_id: str = "") -> None:
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,120}", vid):
+        raise ValueError("unsafe video id")
+    PUBLISHED_FILE.parent.mkdir(parents=True, exist_ok=True)
+    row = {"id": vid, "platform": platform, "remote_id": remote_id,
+           "at": dt.datetime.now(dt.timezone.utc).isoformat()}
+    with PUBLISHED_FILE.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(row, ensure_ascii=False) + "\n")
 
 
 def _tiktok_token() -> str:
@@ -217,6 +275,10 @@ def youtube_upload(
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description="Publish a finished video, if the lock is open.")
     p.add_argument("--check", action="store_true", help="report configuration and exit")
+    p.add_argument("--next-id", action="store_true", help="print the next approved, unpublished video id")
+    p.add_argument("--mark", action="store_true", help="record a successful platform upload")
+    p.add_argument("--id", default="", help="video id for --mark")
+    p.add_argument("--remote-id", default="", help="platform publish/video id for --mark")
     p.add_argument("--platform", choices=["tiktok", "youtube"])
     p.add_argument("--file", type=Path)
     p.add_argument("--title", default="")
@@ -224,8 +286,17 @@ def main(argv=None) -> int:
     p.add_argument("--privacy", default="private")
     a = p.parse_args(argv)
 
+    if a.next_id:
+        if a.platform:
+            print(next_approved(a.platform))
+        return 0
+    if a.mark:
+        if not (a.id and a.platform):
+            print("--mark needs --id and --platform", file=sys.stderr)
+            return 2
+        mark_published(a.id, a.platform, a.remote_id)
+        return 0
     if a.check or not a.platform:
-        return check()
     if not a.file or not a.file.is_file():
         print("--file must point at a finished video", file=sys.stderr)
         return 2
