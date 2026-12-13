@@ -1,0 +1,196 @@
+name: Engine renders
+
+# Renders every episode package in episodes/ on GitHub's machines, so the owner's PC
+# can stay off. One job per episode, up to ten at once, in parallel. Renders are free
+# on a public repo. Nothing is published anywhere: the mp4 becomes a 14-day artifact
+# and lands in Telegram with Approve / Reject / Redo.
+#
+# An episode package is self-contained (script, narration, word timings, shot list),
+# so a run needs nothing from the owner's computer.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "episodes/**"
+      - ".github/workflows/engine.yml"
+  workflow_dispatch:
+    inputs:
+      episode:
+        description: "Episode id (blank = every episode in episodes/)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      count: ${{ steps.plan.outputs.count }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        env:
+          WANT: ${{ inputs.episode }}
+        run: |
+          python3 - <<'PY'
+          import glob, json, os
+          want = (os.environ.get("WANT") or "").strip()
+          ids = []
+          for p in sorted(glob.glob("episodes/*/episode.json")):
+              d = json.load(open(p, encoding="utf-8"))
+              if not want or d["id"] == want:
+                  ids.append(d["id"])
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+              f.write("matrix=" + json.dumps({"include": [{"id": i} for i in ids]}) + "\n")
+              f.write("count=%d\n" % len(ids))
+          print("episodes to render:", ids)
+          PY
+
+  render:
+    needs: plan
+    if: needs.plan.outputs.count != '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
+    env:
+      ID: ${{ matrix.id }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Kill switch
+        run: |
+          if [ -f STOP ]; then
+            echo "::error::STOP file present - $(head -1 STOP)"
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: engine/package-lock.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Headless Chrome libraries
+        run: |
+          sudo apt-get update -qq
+          for p in libnss3 libdbus-1-3 libatk1.0-0 libatk1.0-0t64 libatk-bridge2.0-0 \
+                   libatk-bridge2.0-0t64 libgbm1 libgbm-dev libasound2 libasound2t64 \
+                   libxrandr2 libxkbcommon0 libxkbcommon-dev libxfixes3 libxcomposite1 \
+                   libxdamage1 libpango-1.0-0 libcairo2 libcups2 libxshmfence1 fonts-liberation; do
+            sudo apt-get install -y --no-install-recommends "$p" >/dev/null 2>&1 || true
+          done
+          ffmpeg -version | head -1
+
+      - name: Engine dependencies
+        working-directory: engine
+        run: |
+          npm ci --no-audit --no-fund
+          npx remotion browser ensure
+
+      - name: Episode timings
+        run: |
+          mkdir -p "out/$ID"
+          cp "episodes/$ID/narration.mp3" "out/$ID/narration.mp3"
+          ffmpeg -y -v error -i "episodes/$ID/narration.mp3" -ar 48000 -ac 1 "out/$ID/voice.wav"
+          cp "episodes/$ID/words.json" "out/$ID/words.json"
+          python3 - <<'PY'
+          import json, os
+          i = os.environ["ID"]
+          e = json.load(open(f"episodes/{i}/episode.json", encoding="utf-8"))
+          json.dump({"shots": e["shots"], "flash": e.get("flash", [])},
+                    open(f"out/{i}/shots.json", "w", encoding="utf-8"), indent=1)
+          # the composition reads its captions from the engine tree: same file, no drift
+          dst = os.path.join(e.get("src_dir", f"engine/src/videos/{i}"), "words.json")
+          open(dst, "w", encoding="utf-8").write(open(f"episodes/{i}/words.json", encoding="utf-8").read())
+          print("words ->", dst)
+          PY
+
+      - name: Soundtrack
+        run: |
+          python3 -m pip install --quiet numpy scipy
+          AUDIO=$(python3 -c "import json,os;print(json.load(open(f'episodes/{os.environ[\"ID\"]}/episode.json'))['audio_script'])")
+          ( cd "$(dirname "$AUDIO")" && python3 "$(basename "$AUDIO")" ) 2>&1 | tail -5
+
+      - name: Render
+        working-directory: engine
+        run: |
+          COMP=$(python3 -c "import json,os;print(json.load(open(f'../episodes/{os.environ[\"ID\"]}/episode.json'))['composition'])")
+          echo "composition: $COMP"
+          npx remotion render src/index.ts "$COMP" "out/$ID-video.mp4" \
+            --codec=h264 --crf=18 --concurrency=4 --gl=swangle \
+          || npx remotion render src/index.ts "$COMP" "out/$ID-video.mp4" \
+            --codec=h264 --crf=18 --concurrency=4 --gl=swiftshader
+
+      - name: Mux, measure, QA
+        run: |
+          python3 -m pip install --quiet pillow
+          ffmpeg -y -v error -i "engine/out/$ID-video.mp4" -i "out/$ID/audio/mix.wav" \
+            -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 256k -shortest "out/$ID/final.mp4"
+          ffprobe -v error -show_entries stream=codec_type,width,height,r_frame_rate:format=duration,size \
+            -of default=nw=1 "out/$ID/final.mp4"
+          python3 tools/short_qa.py "out/$ID/final.mp4" "out/$ID/qa" "out/$ID/shots.json" \
+            | tee "out/$ID/qa/report.md"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: episode-${{ matrix.id }}
+          path: |
+            out/${{ matrix.id }}/final.mp4
+            out/${{ matrix.id }}/qa/report.md
+            out/${{ matrix.id }}/qa/sheet_*.jpg
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Telegram approval card
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python3 -m pip install --quiet requests
+          python3 - <<'PY'
+          import json, os
+          if not os.environ.get("TELEGRAM_BOT_TOKEN") or not os.environ.get("TELEGRAM_CHAT_ID"):
+              print("telegram not configured; skipping")
+              raise SystemExit(0)
+          from pathlib import Path
+          from factory import notify
+          i = os.environ["ID"]
+          e = json.load(open(f"episodes/{i}/episode.json", encoding="utf-8"))
+          v = Path(f"out/{i}/final.mp4")
+          report = Path(f"out/{i}/qa/report.md")
+          head = ""
+          if report.exists():
+              head = " | ".join(l.strip() for l in report.read_text(encoding="utf-8").splitlines()[1:4])
+          cap = (f"{e['title']}\n{float(e['frames'])/float(e['fps']):.0f} s, "
+                 f"{len(e['shots'])} shots, rendered in the cloud.\n{head}\n\nNothing is published until you say so.")
+          notify.send_video(v, e["id"], cap)
+          print("sent to telegram")
+          PY
+
+      - name: Tell the owner if it broke
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python3 -m pip install --quiet requests
+          python3 - <<'PY'
+          import os
+          if not os.environ.get("TELEGRAM_BOT_TOKEN"):
+              raise SystemExit(0)
+          from factory import notify
+          notify.alert(f"Render failed for {os.environ['ID']} on {os.environ.get('GITHUB_SERVER_URL')}/"
+                       f"{os.environ.get('GITHUB_REPOSITORY')}/actions/runs/{os.environ.get('GITHUB_RUN_ID')}")
+          PY

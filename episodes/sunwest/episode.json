@@ -1,0 +1,22 @@
+{
+  "id": "sunwest",
+  "title": "What If the Sun Rose in the West?",
+  "composition": "SunWest",
+  "fps": 30,
+  "frames": 1400,
+  "audio_script": "audio/sunwest.py",
+  "narration": "narration.mp3",
+  "words": "words.json",
+  "script": "script.txt",
+  "flash": [310, 314],
+  "shots": [
+    { "id": 1, "a": 0, "b": 84, "beat": "sunrise over the promenade" },
+    { "id": 2, "a": 84, "b": 189, "beat": "the planet, turning the wrong way" },
+    { "id": 3, "a": 189, "b": 310, "beat": "the Moon in the wrong sky" },
+    { "id": 4, "a": 310, "b": 473, "beat": "the wind runs backwards" },
+    { "id": 5, "a": 473, "b": 603, "beat": "the Gulf Stream stalls" },
+    { "id": 6, "a": 603, "b": 848, "beat": "the Amazon dries, the Sahara greens" },
+    { "id": 7, "a": 848, "b": 1112, "beat": "the Max Planck model" },
+    { "id": 8, "a": 1112, "b": 1400, "beat": "back on the shore" }
+  ]
+}
