@@ -309,6 +309,7 @@ export const stage = (id: number, t: number, cam: CamInfo): Stage => {
       gull(4, 9, 44, 1.2);
       break;
     }
+    case 9:
     case 8: {
       human(out, cam, 1, MAN, H[0], 0, H[2], { mode: "stand", expr: "neutral", arm: "cross" }, f);
       dog(out, cam, H[0] + 0.85, 0, H[2] + 0.55, { f, sit: 1, wag: (f % 9) / 9 });

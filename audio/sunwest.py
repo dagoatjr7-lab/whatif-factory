@@ -21,16 +21,17 @@ ROOT = os.path.dirname(HERE)
 STORY = os.path.join(ROOT, "out", "sunwest")
 OUT = os.path.join(STORY, "audio")
 FPS = 30
-TOTAL = 1400
+TOTAL = 1860
 DUR = TOTAL / FPS
 N = ns(DUR)
 fr = lambda f: f / FPS
 SFX_DB, MUSIC_LU = -6.0, -10.0
 
-# (frame a, frame b, place) - the eight shots of story.ts
+# (frame a, frame b, place) - the nine shots of story.ts
 SHOTS = [(0, 84, "promenade"), (84, 189, "space"), (189, 310, "promenade"), (310, 473, "storm"),
-         (473, 603, "sea"), (603, 848, "space"), (848, 1112, "space"), (1112, 1400, "promenade")]
-CUTS = [84, 189, 310, 473, 603, 848, 1112]
+         (473, 603, "sea"), (603, 848, "space"), (848, 1112, "space"), (1112, 1400, "promenade"),
+         (1400, 1860, "promenade")]
+CUTS = [84, 189, 310, 473, 603, 848, 1112, 1400]
 WORDS = json.load(open(os.path.join(STORY, "words.json"), encoding="utf8"))
 CUES = []
 
@@ -184,6 +185,12 @@ def sfx_stem(vI):
     ev(fr(1280), G.breeze(1.1, R(56), 0.4, 0.06, 1400), -15, -0.2, "one simple fact: a hush")
     ev(fr(1323), I.glock(I.m2f(79), 0.7, R(57), 1.0), -11, 0, "which way the ground turns: the bell")
     ev(fr(1352), bark(R(58)), -17, 0.3, "the dog, again")
+    # shot 9: tomorrow morning, look west
+    ev(fr(1406), rise_swell(R(59), 2.4), -13, -0.1, "look west: the swell returns")
+    ev(fr(1560), tanpura(R(60), 2.4, 174.6), -14, 0, "the world we almost had: the warm chord")
+    ev(fr(1690), G.breeze(1.6, R(61), 0.5, 0.12, 1500), -15, 0.2, "held back by one turn: air")
+    ev(fr(1804), I.glock(I.m2f(84), 0.7, R(62), 1.2), -12, 0.1, "how little it took: the bell")
+    ev(fr(1836), bark(R(63)), -19, 0.3, "the dog, one last time")
 
     return out
 
@@ -205,7 +212,7 @@ B = 60 / 116
 # sections: (frame a, frame b, parts) - t tuba, p pluck, h horn, s brush, g fife melody, d pad
 SEC = [(0.0, fr(84), "tphsg"), (fr(84), fr(189), "tpsg"), (fr(189), fr(310), "tphsg"), (fr(310), fr(473), "tps"),
        (fr(473), fr(603), "pg"), (fr(603), fr(848), "pd"), (fr(848), fr(1112), "pg"), (fr(1112), fr(1290), "tphsg"),
-       (fr(1290), fr(1400), "tphsg")]
+       (fr(1290), fr(1860), "tphsg")]
 MEL = [(a, b, m - 2) for a, b, m in MEL]
 CHD = {k: (r - 2, [m - 2 for m in ms]) for k, (r, ms) in CHD.items()}
 
@@ -247,9 +254,9 @@ def score():
         put(fr(1059) + 0.03 * (m - 63), I.brass(I.m2f(m), 0.5, 0.8, r, "stab"), 0, 0.4)
     # the last line: a warm final chord
     for m in [41, 53, 57, 60, 65, 69]:
-        put(fr(1368), I.brass(I.m2f(m), 0.9, 0.9, r, "stab" if m > 50 else "tuba"), 0, 0.5)
-    put(fr(1368), I.cymbal(0.6, r, 2.0), 0.2, 0.45)
-    put(fr(1368), I.timpani(I.m2f(41), 0.9, r, 2.0), -0.2, 0.6)
+        put(fr(1820), I.brass(I.m2f(m), 0.9, 0.9, r, "stab" if m > 50 else "tuba"), 0, 0.5)
+    put(fr(1820), I.cymbal(0.6, r, 2.0), 0.2, 0.45)
+    put(fr(1820), I.timpani(I.m2f(41), 0.9, r, 2.0), -0.2, 0.6)
     out = out[:, :N]
     wet = convolve_st(out, make_ir(1.0, 17, pre=0.015, hf=1.3))
     return out + 0.18 * wet

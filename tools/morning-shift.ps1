@@ -52,7 +52,8 @@ Set-Location $repo
 # terminating error when ErrorActionPreference is Stop, which killed the first
 # version of this task with no output at all.
 $ErrorActionPreference = "Continue"
-& $cli run --agent plan --auto --title "Morning shift" $prompt 2>&1 |
+# Cheap model on purpose: this only reads logs and writes a five-line report.
+& $cli run --model opencode-go/claude-haiku-5-5 --agent plan --auto --title "Morning shift" $prompt 2>&1 |
     ForEach-Object { "$(Get-Date -Format 'HH:mm:ss')  $_" } |
     Out-File -FilePath $log -Append -Encoding utf8
 $code = $LASTEXITCODE

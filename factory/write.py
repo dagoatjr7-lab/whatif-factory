@@ -109,7 +109,9 @@ def valid(script: dict) -> list[str]:
     if not 6 <= len(scenes) <= 14:
         errs.append(f"{len(scenes)} scenes")
     words = sum(len(s.get("text", "").split()) for s in scenes)
-    if not 130 <= words <= 175:
+    # 175-225 words lands at 60-75 s in every voice this project uses; the
+    # floor keeps the "must run past a minute" promise (owner, 2026-12-13).
+    if not 175 <= words <= 225:
         errs.append(f"{words} words")
     if not script.get("claims"):
         errs.append("no sourced claims")

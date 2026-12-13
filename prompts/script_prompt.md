@@ -14,7 +14,7 @@ Lessons learned from our past videos' performance:
 2. Immediately raise stakes: "At first... but then..." Build SUSPENSE scene by scene. Each scene escalates.
 3. Faster cuts at the climax: the scenes near the climax are short (5–9 words each).
 4. End with a TRUE TWIST: a surprising real fact that recontextualises the hypothetical. It must be supported by the research notes.
-5. 135–165 words total (about 45–60 seconds spoken). Simple words, short sentences, second person ("you") welcome.
+5. 185-215 words total (about 60-75 seconds spoken). Every video must run past a minute. Simple words, short sentences, second person ("you") welcome.
 6. Never invent numbers. Every factual claim must appear in "claims" with a source URL from the research notes.
    Hypothetical consequences must be phrased as could/would and be consistent with mainstream science.
 7. No gore, no real-person defamation, no medical/financial advice, no copyrighted characters.

@@ -29,9 +29,11 @@ STOP_FILE = ROOT / "STOP"
 # ---------------------------------------------------------------- PRODUCTION
 VIDEOS_PER_DAY = int(os.getenv("VIDEOS_PER_DAY", "10"))
 WIDTH, HEIGHT, FPS = 1080, 1920, 30
-# Target is 45-60 s (audit 2026-12-13). The floor is 44 because the free
-# Kokoro voice speaks ~5% faster and a good 45 s script lands at 44.8 s.
-MIN_SECONDS, MAX_SECONDS = 44, 62
+# Target is 60-75 s (owner, 2026-12-13): every video must run at least a
+# minute. 60 is the floor the QC fails below; 75 is the ceiling so the pace
+# (and the writer's word budget) stays short-form. Aim a beat over the floor,
+# since muxing with -shortest can shave a frame or two off the tail.
+MIN_SECONDS, MAX_SECONDS = 60, 75
 CRF = 18                             # lower = higher quality (18 is visually lossless)
 
 # ---------------------------------------------------------------- VOICE
@@ -40,7 +42,7 @@ ELEVEN_CREDITS_PER_CHAR = 0.5
 ELEVEN_VOICE_ID = os.getenv("ELEVEN_VOICE_ID") or "pNInz6obpgDQGcFmaJgB"  # "Adam"; owner can change
 # Never use more than this share of the monthly allowance (hard stop):
 ELEVEN_MAX_FRACTION = 0.90
-ELEVEN_EST_COST_PER_VIDEO = 450   # ~900 characters x 0.5 credit
+ELEVEN_EST_COST_PER_VIDEO = 625   # ~1250 characters x 0.5 credit (60-75 s script)
 KOKORO_VOICE = (os.getenv("KOKORO_VOICE") or "am_michael").strip()  # free fallback voice
 
 # Free fallback when ElevenLabs is over budget or its key is broken.

@@ -1,8 +1,8 @@
-// Timeline of "What If the Sun Rose in the West?": eight shots timed to words.json (spoken-word timings straight
+﻿// Timeline of "What If the Sun Rose in the West?": eight shots timed to words.json (spoken-word timings straight
 // from the voice), story state as pure functions of the frame, and the same camera grammar as the first film
 // (cuts on beats, glides, creeping push-ins, flip kicks).
 export const FPS = 30;
-export const TOTAL = 1400;
+export const TOTAL = 1860;
 export const D0 = 0;
 export type V3 = [number, number, number];
 
@@ -72,7 +72,8 @@ export const SHOTS: ShotDef[] = [
   S(5, 473, 603, "golden"), // the warm current stalls; a new one wakes in the Pacific
   S(6, 603, 848, "day"), // the Amazon dries, Brazil and Argentina burn, the Sahara turns green
   S(7, 848, 1112, "day"), // 2018: the whole planet run backwards; deserts shrink by a quarter
-  S(8, 1112, TOTAL, "golden"), // it will never reverse: which way the ground turns
+  S(8, 1112, 1400, "golden"), // it will never reverse: which way the ground turns
+  S(9, 1400, TOTAL, "golden"), // tomorrow morning, look west: the world we almost had
 ];
 export const XFADE: Record<number, number> = {};
 export const FLASHES = [310, 473];
@@ -165,6 +166,11 @@ const CAMS: Record<number, Key[]> = {
     { f: 1112, s: (f) => dolly([0.7, 1.5, -15], [-0.15, 1.95, 22], pushK(f, 1112, 0.0022, 0.004, 44), { fov: 46, roll: 0.01 }) },
     { f: 1200, cut: true, s: (f) => dolly([0.4, 1.4, -8.5], [-0.3, 1.75, 26], pushK(f, 1200, 0.0018, 0.004, 36), { fov: 44, roll: -0.015 }) },
     { f: 1278, cut: true, s: (f) => dolly([1.4, 1.75, -22], [-0.2, 2.3, 30], pushK(f, 1278, 0.0016, 0.003, 40), { fov: 50, roll: 0.02 }) },
+  ],
+  9: [
+    // the coda: closer still, then let the film open back out onto the sea it started on
+    { f: 1400, s: (f) => dolly([0.3, 1.45, -7], [-0.1, 1.9, 24], pushK(f, 1400, 0.0016, 0.003, 36), { fov: 44, roll: -0.008 }) },
+    { f: 1690, cut: true, s: (f) => dolly([1.2, 2.4, -34], [-0.1, 2.2, 26], pushK(f, 1690, -0.0011, 0.002, 44), { fov: 50, roll: 0.01 }) },
   ],
 };
 
