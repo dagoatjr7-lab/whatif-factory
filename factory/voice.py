@@ -14,7 +14,7 @@ from pathlib import Path
 
 import requests
 
-from . import config
+from . import budget, config
 
 API = "https://api.elevenlabs.io/v1"
 PERIOD_SECONDS = 30 * 24 * 3600
@@ -81,14 +81,20 @@ def kokoro_tts(text: str, out_wav: Path) -> None:
 
 def narrate(text: str, workdir: Path, log: dict, slot: int = 0) -> Path:
     """Make narration audio and return a WAV path (48 kHz)."""
+    budget.require_running()
     raw = None
     ok, why = eleven_budget_ok(text, slot)
+    credit_cost = len(text) * config.ELEVEN_CREDITS_PER_CHAR
+    if ok:
+        ok, why = budget.can_use_eleven(credit_cost)
+        log["budget_check"] = why
     log["eleven_check"] = why
     if ok:
         try:
             raw = workdir / "voice_raw.mp3"
             eleven_tts(text, raw)
             log["voice"] = "elevenlabs"
+            budget.record("eleven", credits=credit_cost, voice="elevenlabs", chars=len(text))
         except Exception as e:
             log["eleven_error"] = str(e)
             raw = None

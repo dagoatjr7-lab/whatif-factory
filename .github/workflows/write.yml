@@ -47,7 +47,7 @@ jobs:
         run: |
           git config user.name "whatif-bot"
           git config user.email "whatif-bot@users.noreply.github.com"
-          git add queue data/history.json
+          git add queue data/history.json data/costs.jsonl 2>/dev/null || git add queue data/history.json
           git commit -qm "Backup writer: $(wc -l < new.txt) scripts"
           for i in 1 2 3 4; do git pull --rebase -q && git push -q && break; sleep $((i*5)); done
           gh workflow run render.yml -f files="$FILES"

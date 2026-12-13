@@ -1,0 +1,50 @@
+name: Approval desk
+
+# Every 15 minutes: read the owner's Approve / Reject / Redo taps on the
+# Telegram videos and act on them. Approve/Reject is only recorded (nothing
+# publishes). Redo starts one new render of that script, capped per video.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency: approvals-desk
+
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -q -r requirements.txt
+      - name: Read taps
+        id: taps
+        run: |
+          python -m factory.approvals > redo.txt
+          cat redo.txt
+          echo "redos=$(tr '\n' ' ' < redo.txt)" >> "$GITHUB_OUTPUT"
+      - name: Save decisions and queue redos
+        env:
+          REDOS: ${{ steps.taps.outputs.redos }}
+        run: |
+          git config user.name "whatif-bot"
+          git config user.email "whatif-bot@users.noreply.github.com"
+          git add data/approvals.jsonl data/telegram_offset.json 2>/dev/null || true
+          if ! git diff --cached --quiet; then
+            git commit -qm "Approval desk: $(date -u +%H:%M) UTC"
+            for i in 1 2 3 4; do git pull --rebase -q && git push -q && break; sleep $((i*5)); done
+          fi
+          for f in $REDOS; do
+            echo "Queueing redo: $f"
+            gh workflow run render.yml -f files="$f"
+          done

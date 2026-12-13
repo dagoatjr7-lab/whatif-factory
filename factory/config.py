@@ -19,10 +19,19 @@ OUT_DIR = ROOT / "out"              # finished videos (not committed)
 # anything anywhere. Only change it when the owner says "turn publishing on".
 PUBLISHING_ENABLED = False
 
+# ---------------------------------------------------------------- KILL SWITCH
+# LOCK 2 of 3. If this file exists, nothing writes, renders or speaks until
+# it is removed. Reason lives inside the file.
+#   python -m factory.budget stop "why"   -> stops the factory
+#   python -m factory.budget resume       -> lets it run again
+STOP_FILE = ROOT / "STOP"
+
 # ---------------------------------------------------------------- PRODUCTION
 VIDEOS_PER_DAY = int(os.getenv("VIDEOS_PER_DAY", "10"))
 WIDTH, HEIGHT, FPS = 1080, 1920, 30
-MIN_SECONDS, MAX_SECONDS = 25, 75
+# Target is 45-60 s (audit 2026-12-13). The floor is 44 because the free
+# Kokoro voice speaks ~5% faster and a good 45 s script lands at 44.8 s.
+MIN_SECONDS, MAX_SECONDS = 44, 62
 CRF = 18                             # lower = higher quality (18 is visually lossless)
 
 # ---------------------------------------------------------------- VOICE
@@ -33,6 +42,15 @@ ELEVEN_VOICE_ID = os.getenv("ELEVEN_VOICE_ID") or "pNInz6obpgDQGcFmaJgB"  # "Ada
 ELEVEN_MAX_FRACTION = 0.90
 ELEVEN_EST_COST_PER_VIDEO = 450   # ~900 characters x 0.5 credit
 KOKORO_VOICE = os.getenv("KOKORO_VOICE", "am_michael")  # free fallback voice
+
+# ---------------------------------------------------------------- SPENDING CAPS
+# LOCK 3 of 3. Hard daily ceilings, checked in factory/budget.py before every
+# paid call and recorded in data/costs.jsonl. Raise them only on purpose.
+MAX_VIDEOS_PER_DAY = int(os.getenv("MAX_VIDEOS_PER_DAY", "10"))
+MAX_ELEVEN_CREDITS_PER_DAY = int(os.getenv("MAX_ELEVEN_CREDITS_PER_DAY", "4000"))
+MAX_LLM_CALLS_PER_DAY = int(os.getenv("MAX_LLM_CALLS_PER_DAY", "80"))
+MAX_RETRIES = int(os.getenv("MAX_RETRIES", "1"))          # one round per AI call
+MAX_REDOS_PER_VIDEO = int(os.getenv("MAX_REDOS_PER_VIDEO", "2"))  # Redo taps allowed
 
 # ---------------------------------------------------------------- AI MODELS (backup writer)
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-flash-latest")

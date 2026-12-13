@@ -9,7 +9,7 @@ import time
 import traceback
 from pathlib import Path
 
-from . import config, notify, qc, render, timing, visuals, voice
+from . import budget, config, notify, qc, render, timing, visuals, voice
 
 AI_NOTE = "Made with AI-generated visuals and voice."
 
@@ -33,7 +33,12 @@ def package(script: dict, credit: str) -> dict:
     }
 
 
-def produce(script_path: Path, notify_owner: bool = True) -> Path:
+def produce(script_path: Path, notify_owner: bool = True) -> Path | None:
+    """Render one script. Returns None (without failing the job) when stopped."""
+    why = budget.stopped()
+    if why:
+        print(f"SKIP {script_path.stem}: STOP file present ({why})")
+        return None
     script = json.loads(script_path.read_text(encoding="utf-8"))
     vid = script_path.stem
     work = config.OUT_DIR / "work" / vid
@@ -76,10 +81,14 @@ def produce(script_path: Path, notify_owner: bool = True) -> Path:
     # 5. check + package
     log["qc_problems"] = qc.check(out)
     log["status"] = "NEEDS_FIX" if log["qc_problems"] or script.get("needs_review") else "PENDING_APPROVAL"
-    meta = {**log, "title": script["title"], "duration": round(duration(out), 1),
+    log["eleven_credits"] = int(len(text) * config.ELEVEN_CREDITS_PER_CHAR) if log.get("voice") == "elevenlabs" else 0
+    seconds = round(duration(out), 1)
+    meta = {**log, "title": script["title"], "duration": seconds,
             "sources": script.get("claims", []), "review_notes": script.get("review_notes", []),
+            "costs": {"eleven_credits": log["eleven_credits"], "ai_calls": 0},
             "posts": package(script, credit)}
     out.with_suffix(".json").write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
+    budget.record("video", credits=log["eleven_credits"], id=vid, voice=log.get("voice"), duration=seconds)
 
     print(json.dumps({k: v for k, v in log.items()}, ensure_ascii=False))
     if notify_owner:
@@ -100,7 +109,8 @@ if __name__ == "__main__":
     failures = 0
     for arg in sys.argv[1:]:
         try:
-            print("done:", produce(Path(arg)))
+            done = produce(Path(arg))
+            print("done:", done if done else "skipped (STOP)")
         except Exception:
             failures += 1
             err = traceback.format_exc()

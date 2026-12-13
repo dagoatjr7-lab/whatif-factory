@@ -29,7 +29,11 @@ jobs:
           INPUT_FILES: ${{ inputs.files }}
           BEFORE: ${{ github.event.before }}
         run: |
-          if [ -n "$INPUT_FILES" ]; then
+          if [ -f STOP ]; then
+            echo "STOP file present: $(head -1 STOP)"
+            echo "Nothing will render until it is removed (python -m factory.budget resume)."
+            FILES=""
+          elif [ -n "$INPUT_FILES" ]; then
             FILES="$INPUT_FILES"
           elif [ -n "$BEFORE" ] && git cat-file -e "$BEFORE" 2>/dev/null; then
             FILES=$(git diff --name-only --diff-filter=A "$BEFORE" HEAD -- queue | grep '\.json$' | grep -v '^queue/test/' || true)
@@ -101,9 +105,13 @@ jobs:
       - name: Add finished videos to the log
         run: |
           shopt -s nullglob
-          for f in incoming/*.json; do jq -c '{id, title, status, duration, voice, eleven_check, eleven_error, visuals, qc_problems, started}' "$f" >> data/videos.jsonl; done
+          for f in incoming/*.json; do
+            jq -c '{id, title, status, duration, voice, eleven_check, eleven_error, visuals, qc_problems, started}' "$f" >> data/videos.jsonl
+            jq -c '{date: (.started[0:10]), kind: "video", id, voice,
+                    credits: (.costs.eleven_credits // .eleven_credits // 0), duration}' "$f" >> data/costs.jsonl
+          done
           git config user.name "whatif-bot"
           git config user.email "whatif-bot@users.noreply.github.com"
-          git add data/videos.jsonl
+          git add data/videos.jsonl data/costs.jsonl
           git commit -m "Log rendered videos" || exit 0
           for i in 1 2 3 4; do git pull --rebase -q && git push -q && break; sleep $((i*5)); done

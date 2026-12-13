@@ -14,7 +14,7 @@ from pathlib import Path
 
 import requests
 
-from . import config, llm
+from . import budget, config, llm
 
 UA = {"User-Agent": "whatif-factory/1.0 (educational shorts research bot)"}
 
@@ -109,7 +109,7 @@ def valid(script: dict) -> list[str]:
     if not 6 <= len(scenes) <= 14:
         errs.append(f"{len(scenes)} scenes")
     words = sum(len(s.get("text", "").split()) for s in scenes)
-    if not 100 <= words <= 190:
+    if not 130 <= words <= 175:
         errs.append(f"{words} words")
     if not script.get("claims"):
         errs.append("no sourced claims")
@@ -140,8 +140,13 @@ def slug(title: str) -> str:
 
 
 def write(count: int) -> list[Path]:
+    why = budget.stopped()
+    if why:
+        print(f"STOP file present ({why}): no scripts written", file=sys.stderr)
+        return []
     folder = today_dir()
-    missing = count - len(list(folder.glob("*.json")))
+    target = min(count, config.MAX_VIDEOS_PER_DAY)
+    missing = target - len(list(folder.glob("*.json")))
     if missing <= 0:
         return []
     tmpl = (config.PROMPTS_DIR / "script_prompt.md").read_text(encoding="utf-8")

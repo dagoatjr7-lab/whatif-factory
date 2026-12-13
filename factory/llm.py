@@ -6,11 +6,10 @@ missing, and for research/fact-check inside GitHub Actions.)
 """
 import json
 import re
-import time
 
 import requests
 
-from . import config
+from . import budget, config
 
 
 def _gemini(prompt: str) -> str:
@@ -69,13 +68,31 @@ def _parse(text: str) -> dict:
     return json.loads(m.group(0) if m else text)
 
 
+def _configured(fn) -> bool:
+    if fn is _gemini:
+        return bool(config.env("GEMINI_API_KEY"))
+    if fn is _groq:
+        return bool(config.env("GROQ_API_KEY"))
+    return bool(config.env("CF_ACCOUNT_ID") and config.env("CF_API_TOKEN"))
+
+
 def ask_json(prompt: str) -> dict:
+    """Ask the free providers in order. Only configured providers are tried,
+    every attempt is counted in the ledger, and the daily AI-call cap or the
+    STOP file stops the loop immediately."""
+    budget.require_running()
+    providers = [fn for fn in (_gemini, _groq, _cloudflare) if _configured(fn)]
+    if not providers:
+        raise RuntimeError("No AI provider keys are set (GEMINI, GROQ or Cloudflare)")
     errors = []
-    for attempt in range(2):
-        for fn in (_gemini, _groq, _cloudflare):
+    for _round in range(max(1, config.MAX_RETRIES)):
+        for fn in providers:
+            ok, why = budget.can_call_llm()
+            if not ok:
+                raise RuntimeError(f"AI calls stopped: {why}" + (" | " + " | ".join(errors)[-800:] if errors else ""))
+            budget.record("llm_call", provider=fn.__name__, note=why)
             try:
                 return _parse(fn(prompt))
             except Exception as e:
                 errors.append(f"{fn.__name__}: {e}")
-        time.sleep(20)
     raise RuntimeError("All free AI providers failed: " + " | ".join(errors)[-1500:])
