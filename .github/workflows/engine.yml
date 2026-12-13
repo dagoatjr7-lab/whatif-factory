@@ -23,6 +23,10 @@ on:
         description: "Episode id (blank = every episode in episodes/)"
         required: false
         default: ""
+      frames:
+        description: "Smoke test: frame range, e.g. 0-99 (blank = full episode)"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -138,15 +142,22 @@ jobs:
 
       - name: Render
         working-directory: engine
+        env:
+          FRAMES: ${{ inputs.frames }}
         run: |
           COMP=$(python3 -c "import json,os;print(json.load(open(f'../episodes/{os.environ[\"ID\"]}/episode.json'))['composition'])")
           echo "composition: $COMP"
+          EXTRA=""
+          if [ -n "$FRAMES" ]; then EXTRA="--frames=$FRAMES"; fi
+          # Software WebGL builds every shader on the CPU: the default 30 s delayRender
+          # timeout kills frame 0, and 4 parallel pages oversubscribe the 4-core runner.
           npx remotion render src/index.ts "$COMP" "out/$ID-video.mp4" \
-            --codec=h264 --crf=18 --concurrency=4 --gl=swangle \
+            --codec=h264 --crf=18 --concurrency=2 --gl=swangle --timeout=300000 $EXTRA \
           || npx remotion render src/index.ts "$COMP" "out/$ID-video.mp4" \
-            --codec=h264 --crf=18 --concurrency=4 --gl=swiftshader
+            --codec=h264 --crf=18 --concurrency=2 --gl=swiftshader --timeout=300000 $EXTRA
 
       - name: Mux, measure, QA
+        if: inputs.frames == ''
         run: |
           python3 -m pip install --quiet pillow
           ffmpeg -y -v error -i "engine/out/$ID-video.mp4" -i "out/$ID/audio/mix.wav" \
@@ -164,10 +175,12 @@ jobs:
             out/${{ matrix.id }}/final.mp4
             out/${{ matrix.id }}/qa/report.md
             out/${{ matrix.id }}/qa/sheet_*.jpg
+            engine/out/${{ matrix.id }}-video.mp4
           retention-days: 14
           if-no-files-found: warn
 
       - name: Telegram approval card
+        if: inputs.frames == ''
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
