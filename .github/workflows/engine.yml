@@ -129,6 +129,10 @@ jobs:
           AUDIO=$(python3 -c "import json,os;print(json.load(open(f'episodes/{os.environ[\"ID\"]}/episode.json'))['audio_script'])")
           ( cd "$(dirname "$AUDIO")" && python3 "$(basename "$AUDIO")" ) 2>&1 | tail -5
 
+      - name: WebGL check
+        working-directory: engine
+        run: npx remotion gpu || true
+
       - name: Render
         working-directory: engine
         run: |
