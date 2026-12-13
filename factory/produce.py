@@ -81,8 +81,11 @@ def produce(script_path: Path, notify_owner: bool = True) -> Path:
             "posts": package(script, credit)}
     out.with_suffix(".json").write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
 
+    print(json.dumps({k: v for k, v in log.items()}, ensure_ascii=False))
     if notify_owner:
         warn = ""
+        if log.get("voice") != "elevenlabs":
+            warn += f"\nℹ️ Free voice used: {log.get('eleven_error') or log.get('eleven_check', '')}"[:300]
         if log["qc_problems"]:
             warn += "\n⚠️ QC: " + "; ".join(log["qc_problems"])
         if script.get("review_notes"):
