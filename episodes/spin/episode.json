@@ -1,0 +1,21 @@
+{
+  "id": "spin",
+  "title": "What If the Earth Stopped Spinning?",
+  "composition": "WhatIfShort",
+  "fps": 30,
+  "frames": 2130,
+  "audio_script": "audio/spin.py",
+  "narration": "narration.mp3",
+  "words": "words.json",
+  "script": "script.txt",
+  "flash": [112],
+  "shots": [
+    { "id": 1, "a": 0, "b": 112, "beat": "the Earth stops for one second" },
+    { "id": 2, "a": 112, "b": 424, "beat": "everything moves at a thousand mph" },
+    { "id": 3, "a": 424, "b": 794, "beat": "you, your dog, your car and house fly east" },
+    { "id": 4, "a": 794, "b": 1078, "beat": "the wind and the oceans hit" },
+    { "id": 5, "a": 1078, "b": 1263, "beat": "only penguins at the poles" },
+    { "id": 6, "a": 1263, "b": 1668, "beat": "a year-long day and a ring of land" },
+    { "id": 7, "a": 1668, "b": 2130, "beat": "it is already slowing; the Moon is the brake" }
+  ]
+}
