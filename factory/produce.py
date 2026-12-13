@@ -97,8 +97,14 @@ def produce(script_path: Path, notify_owner: bool = True) -> Path | None:
     print(json.dumps({k: v for k, v in log.items()}, ensure_ascii=False))
     if notify_owner:
         warn = ""
-        if log.get("voice") != "elevenlabs":
-            warn += f"\nℹ️ Free voice used: {log.get('eleven_error') or log.get('eleven_check', '')}"[:300]
+        voice_used = log.get("voice", "")
+        if voice_used.startswith("edge"):
+            why = (log.get("eleven_error") or log.get("eleven_check") or "budget")[:120]
+            warn += f"\nℹ️ Free Edge voice (ElevenLabs not used: {why})"
+        elif voice_used == "kokoro":
+            why = (log.get("edge_error") or log.get("eleven_error") or log.get("eleven_check")
+                   or "no free voice available")
+            warn += f"\n⚠️ Fell back to Kokoro: {why}"[:300]
         if log["qc_problems"]:
             warn += "\n⚠️ QC: " + "; ".join(log["qc_problems"])
         if script.get("review_notes"):
