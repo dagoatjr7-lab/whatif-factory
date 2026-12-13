@@ -8,6 +8,11 @@ $logDir = Join-Path $repo "data\logs"
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 $log = Join-Path $logDir ("morning-" + (Get-Date -Format "yyyy-MM-dd") + ".log")
 
+# Two triggers (08:00 and at logon) can both fire on the same day. Only work once.
+if ((Test-Path $log) -and (Select-String -Path $log -Pattern "morning shift finished" -Quiet)) {
+    exit 0
+}
+
 function Write-Morning([string]$text) {
     $line = "$(Get-Date -Format 'HH:mm:ss')  $text"
     $line | Out-File -FilePath $log -Append -Encoding utf8
