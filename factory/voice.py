@@ -33,7 +33,8 @@ def eleven_budget_ok(text: str, slot: int) -> tuple[bool, str]:
         return False, "no ElevenLabs key"
     try:
         r = requests.get(f"{API}/user/subscription", headers={"xi-api-key": key}, timeout=30)
-        r.raise_for_status()
+        if r.status_code != 200:
+            return False, f"ElevenLabs usage check refused: HTTP {r.status_code} {r.text[:200]}"
         sub = r.json()
     except Exception as e:  # can't verify budget -> don't spend
         return False, f"could not read ElevenLabs usage ({e})"

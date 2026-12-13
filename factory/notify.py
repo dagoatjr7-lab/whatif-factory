@@ -16,12 +16,25 @@ def _api(method: str, **kw):
     if not (token and chat):
         print(f"[telegram not configured] {method}: {kw.get('data', {}).get('text') or kw.get('data', {}).get('caption')}")
         return None
+    import time
     data = kw.pop("data", {})
     data["chat_id"] = chat
-    r = requests.post(f"https://api.telegram.org/bot{token}/{method}", data=data, timeout=300, **kw)
-    if r.status_code != 200:
-        print("telegram error:", r.text[:500])
-    return r
+    files = kw.pop("files", None)
+    for attempt in range(4):
+        try:
+            if files:
+                for f in files.values():
+                    f.seek(0)
+            r = requests.post(f"https://api.telegram.org/bot{token}/{method}", data=data, files=files, timeout=300, **kw)
+            if r.status_code == 200:
+                return r
+            print("telegram error:", r.text[:500])
+            if r.status_code < 500 and r.status_code != 429:
+                return r
+        except requests.RequestException as e:
+            print(f"telegram network error (try {attempt + 1}/4): {e}")
+        time.sleep(10 * (attempt + 1))
+    return None
 
 
 def alert(text: str) -> None:
