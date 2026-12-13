@@ -28,14 +28,14 @@ export const SPACE_X = 4000;
 
 // ---------------- story events (frames, from words.json) ----------------
 export const F = {
-  stopped: 21, spinning: 34, just: 62, second: 81, right: 115, moving: 142, equator: 175, thousand: 226, dont: 277,
-  ground: 351, air: 373, ocean: 395, now: 424, stop: 449, ground2: 488, stops: 496, you: 524, dont2: 531,
-  you2: 557, dog: 581, car: 603, house: 625, everything: 651, flying: 704, east: 716, faster: 746, sound: 771,
-  air2: 806, hits: 814, winds: 823, four: 842, hurricane: 895, measured: 920, oceans: 955, whole: 984, leave: 997,
-  crash: 1028, land: 1051, luckily: 1078, poles: 1101, slower: 1146, unluckily: 1175, penguins: 1229, never: 1271,
-  day: 1319, year: 1356, six: 1385, sunshine: 1403, night: 1458, without: 1479, slide: 1526, poles2: 1546,
-  middle: 1570, ring: 1632, land2: 1646, twist: 1684, already: 1714, slowly: 1763, century: 1799, longer: 1883,
-  billion: 1910, ago: 1937, lasted: 1960, eighteen: 1982, hours: 1997, brakes: 2047, moon: 2075,
+  stopped: 17, spinning: 26, just: 55, second: 70, right: 100, moving: 119, equator: 154, thousand: 200, dont: 256,
+  ground: 342, air: 365, ocean: 384, now: 421, stop: 427, ground2: 468, stops: 478, you: 519, dont2: 525,
+  you2: 571, dog: 592, car: 607, house: 623, everything: 639, flying: 686, east: 698, faster: 718, sound: 746,
+  air2: 813, hits: 818, winds: 849, four: 865, hurricane: 912, measured: 931, oceans: 977, whole: 1008, leave: 1033,
+  crash: 1061, land: 1080, luckily: 1110, poles: 1130, slower: 1170, unluckily: 1202, penguins: 1258, never: 1298,
+  day: 1347, year: 1374, six: 1394, sunshine: 1412, night: 1471, without: 1490, slide: 1545, poles2: 1565,
+  middle: 1594, ring: 1656, land2: 1666, twist: 1714, already: 1740, slowly: 1789, century: 1824, longer: 1889,
+  billion: 1915, ago: 1940, lasted: 1955, eighteen: 1971, hours: 1984, brakes: 2034, moon: 2064,
 };
 
 // ---------------- the planet's spin ----------------
