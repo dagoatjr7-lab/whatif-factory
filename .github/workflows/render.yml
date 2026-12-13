@@ -1,0 +1,108 @@
+name: Render videos
+
+# Runs when new script files land in queue/ (pushed by the Claude cloud task),
+# or when the backup writer / the owner starts it by hand.
+on:
+  push:
+    branches: [main]
+    paths: ["queue/**.json"]
+  workflow_dispatch:
+    inputs:
+      files:
+        description: "Script paths separated by spaces (empty = scripts added in the last push)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      files: ${{ steps.list.outputs.files }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - id: list
+        env:
+          INPUT_FILES: ${{ inputs.files }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ -n "$INPUT_FILES" ]; then
+            FILES="$INPUT_FILES"
+          elif [ -n "$BEFORE" ] && git cat-file -e "$BEFORE" 2>/dev/null; then
+            FILES=$(git diff --name-only --diff-filter=A "$BEFORE" HEAD -- queue | grep '\.json$' | grep -v '^queue/test/' || true)
+          else
+            FILES=""
+          fi
+          echo "files=$(printf '%s\n' $FILES | jq -R . | jq -sc 'map(select(length>0))')" >> "$GITHUB_OUTPUT"
+          echo "Will render: $FILES"
+
+  render:
+    needs: plan
+    if: needs.plan.outputs.files != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        file: ${{ fromJson(needs.plan.outputs.files) }}
+    env:
+      ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+      ELEVEN_VOICE_ID: ${{ vars.ELEVEN_VOICE_ID }}
+      CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+      CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+      PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      SCRIPT_FILE: ${{ matrix.file }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - name: Install video tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg espeak-ng > /dev/null
+          curl -sSL -o assets/fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-models-v1
+      - name: Install Python packages
+        run: |
+          pip install -q -r requirements.txt
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q kokoro
+      - name: Make the video
+        run: python -m factory.produce "$SCRIPT_FILE"
+      - name: Name for upload
+        id: n
+        run: echo "name=video-$(basename "$SCRIPT_FILE" .json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.n.outputs.name }}
+          path: |
+            out/*.mp4
+            out/*.json
+          retention-days: 30
+
+  record:
+    needs: render
+    if: always() && needs.render.result != 'skipped'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: "video-*", path: incoming, merge-multiple: true }
+      - name: Add finished videos to the log
+        run: |
+          shopt -s nullglob
+          for f in incoming/*.json; do jq -c '{id, title, status, duration, voice, visuals, qc_problems, started}' "$f" >> data/videos.jsonl; done
+          git config user.name "whatif-bot"
+          git config user.email "whatif-bot@users.noreply.github.com"
+          git add data/videos.jsonl
+          git commit -m "Log rendered videos" || exit 0
+          for i in 1 2 3 4; do git pull --rebase -q && git push -q && break; sleep $((i*5)); done

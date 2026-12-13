@@ -1,0 +1,61 @@
+"""Backup AI writer: Google Gemini free tier, then Groq free tier.
+
+(The main writer is the Claude Code cloud scheduled task, which uses the
+owner's Claude Pro plan. This module is used when Claude's scripts are
+missing, and for research/fact-check inside GitHub Actions.)
+"""
+import json
+import re
+import time
+
+import requests
+
+from . import config
+
+
+def _gemini(prompt: str) -> str:
+    key = config.env("GEMINI_API_KEY")
+    if not key:
+        raise RuntimeError("no GEMINI_API_KEY")
+    r = requests.post(
+        f"https://generativelanguage.googleapis.com/v1beta/models/{config.GEMINI_MODEL}:generateContent",
+        params={"key": key},
+        json={"contents": [{"parts": [{"text": prompt}]}],
+              "generationConfig": {"responseMimeType": "application/json", "temperature": 0.9}},
+        timeout=180,
+    )
+    r.raise_for_status()
+    return r.json()["candidates"][0]["content"]["parts"][0]["text"]
+
+
+def _groq(prompt: str) -> str:
+    key = config.env("GROQ_API_KEY")
+    if not key:
+        raise RuntimeError("no GROQ_API_KEY")
+    r = requests.post(
+        "https://api.groq.com/openai/v1/chat/completions",
+        headers={"Authorization": f"Bearer {key}"},
+        json={"model": config.GROQ_MODEL, "messages": [{"role": "user", "content": prompt}],
+              "response_format": {"type": "json_object"}, "temperature": 0.9},
+        timeout=180,
+    )
+    r.raise_for_status()
+    return r.json()["choices"][0]["message"]["content"]
+
+
+def _parse(text: str) -> dict:
+    text = text.strip()
+    m = re.search(r"\{.*\}", text, re.S)
+    return json.loads(m.group(0) if m else text)
+
+
+def ask_json(prompt: str) -> dict:
+    errors = []
+    for attempt in range(2):
+        for fn in (_gemini, _groq):
+            try:
+                return _parse(fn(prompt))
+            except Exception as e:
+                errors.append(f"{fn.__name__}: {e}")
+        time.sleep(20)
+    raise RuntimeError("All free AI providers failed: " + " | ".join(errors)[-1500:])
