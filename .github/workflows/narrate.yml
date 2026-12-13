@@ -38,7 +38,18 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends ffmpeg
       - name: Narrate and align
-        run: python engine/scripts/make_voice_eleven.py "episodes/$ID/script.txt" "episodes/$ID/narration"
+        run: |
+          mkdir -p /tmp/episode-ref
+          if [ -f "engine/src/videos/$ID/words.json" ]; then
+            cp "engine/src/videos/$ID/words.json" /tmp/episode-ref/words.json
+          fi
+          TARGET=$(python -c "import json,os;e=json.load(open(f\"episodes/{os.environ['ID']}/episode.json\"));print(e['frames']/e['fps']-1.6)")
+          python engine/scripts/make_voice_eleven.py "episodes/$ID/script.txt" "episodes/$ID/narration" --target-duration "$TARGET"
+          if [ -f /tmp/episode-ref/words.json ]; then
+            python engine/scripts/sync_story_timing.py "engine/src/videos/$ID/story.ts" \
+              /tmp/episode-ref/words.json "episodes/$ID/words.json"
+            cp "episodes/$ID/words.json" "engine/src/videos/$ID/words.json"
+          fi
       - name: Check the minute floor and package
         run: |
           python - <<'PY'
@@ -57,6 +68,9 @@ jobs:
           git config user.name "whatif-bot"
           git config user.email "whatif-bot@users.noreply.github.com"
           git add "episodes/$ID/narration.mp3" "episodes/$ID/words.json"
+          if [ -f /tmp/episode-ref/words.json ]; then
+            git add "engine/src/videos/$ID/story.ts" "engine/src/videos/$ID/words.json"
+          fi
           if ! git diff --cached --quiet; then
             git commit -qm "[skip ci] Narrate $ID with ElevenLabs"
             for i in 1 2 3 4; do git pull --rebase -q && git push -q && break; sleep $((i*5)); done
