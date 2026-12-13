@@ -4,3 +4,8 @@ __pycache__/
 *.pyc
 .env
 assets/fonts/*.ttf
+
+# 3D engine (Remotion + three.js): dependencies and renders are regenerated
+engine/node_modules/
+engine/out/
+engine/.remotion/
