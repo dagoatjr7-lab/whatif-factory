@@ -63,10 +63,15 @@ def sfx_stem(vI):
         CUES.append((t, name, rel))
 
     wind = st(G.breeze(DUR + 1, R(1), 1.0, 0.2, 800))
+    wind *= dbg(vI - 20 + SFX_DB - integrated(wind))
     gulls = st(Wh.gulls(DUR + 1, R(3), 0.45))
+    gulls *= dbg(vI - 22 + SFX_DB - momentary_max(gulls))
     surf = st(Wh.surf(DUR + 1, R(5)))
+    surf *= dbg(vI - 18 + SFX_DB - integrated(surf))
     hum = st(space_hum(DUR + 1, R(6)))
+    hum *= dbg(vI - 20 + SFX_DB - integrated(hum))
     crowd = Wh.murmur(DUR + 1, R(7), 18)
+    crowd *= dbg(vI - 18 + SFX_DB - integrated(crowd))
     # wind, gulls, surf, space hum, town murmur
     lvl = {"promenade": (0.30, 0.55, 0.75, 0.00, 0.00),
            "town": (0.25, 0.35, 0.40, 0.00, 0.45),
