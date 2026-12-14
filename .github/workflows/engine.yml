@@ -61,7 +61,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.count != '0'
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 300
     strategy:
       fail-fast: false
       max-parallel: 10
@@ -150,11 +150,13 @@ jobs:
           EXTRA=""
           if [ -n "$FRAMES" ]; then EXTRA="--frames=$FRAMES"; fi
           # Software WebGL builds every shader on the CPU: the default 30 s delayRender
-          # timeout kills frame 0, and 4 parallel pages oversubscribe the 4-core runner.
+          # timeout kills frame 0. Measured on the 4-core runner (120-frame smoke):
+          # concurrency 2 renders ~4.3 s/frame wall-clock, which times out a
+          # 2130-frame episode. Concurrency 4 with the 300 s frame timeout fits.
           npx remotion render src/index.ts "$COMP" "out/$ID-video.mp4" \
-            --codec=h264 --crf=18 --concurrency=2 --gl=swangle --timeout=300000 $EXTRA \
+            --codec=h264 --crf=18 --concurrency=4 --gl=swangle --timeout=300000 $EXTRA \
           || npx remotion render src/index.ts "$COMP" "out/$ID-video.mp4" \
-            --codec=h264 --crf=18 --concurrency=2 --gl=swiftshader --timeout=300000 $EXTRA
+            --codec=h264 --crf=18 --concurrency=4 --gl=swiftshader --timeout=300000 $EXTRA
 
       - name: Mux, measure, QA
         if: inputs.frames == ''
