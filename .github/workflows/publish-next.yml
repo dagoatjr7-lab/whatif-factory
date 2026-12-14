@@ -62,18 +62,25 @@ jobs:
                            "Accept": "application/vnd.github+json"})
               with urllib.request.urlopen(req) as r:
                   return json.load(r)
-          runs = get(f"/repos/{repo}/actions/runs?per_page=50&status=success")["workflow_runs"]
-          for run in runs:
-              if run["name"] != "Engine renders":
-                  continue
-              arts = get(f"/repos/{repo}/actions/runs/{run['id']}/artifacts")["artifacts"]
-              if any(a["name"] == f"episode-{vid}" and not a["expired"] for a in arts):
-                  print(f"episode-{vid} is in run {run['id']}")
-                  with open(os.environ["GITHUB_ENV"], "a") as f:
-                      f.write(f"RUN_ID={run['id']}\n")
+          found = None
+          for page in range(1, 6):
+              runs = get(f"/repos/{repo}/actions/runs?per_page=50&page={page}&status=success")["workflow_runs"]
+              if not runs:
                   break
-          else:
+              for run in runs:
+                  if run["name"] != "Engine renders":
+                      continue
+                  arts = get(f"/repos/{repo}/actions/runs/{run['id']}/artifacts")["artifacts"]
+                  if any(a["name"] == f"episode-{vid}" and not a["expired"] for a in arts):
+                      found = run["id"]
+                      break
+              if found:
+                  break
+          if not found:
               raise SystemExit(f"No unexpired episode-{vid} artifact found")
+          print(f"episode-{vid} is in run {found}")
+          with open(os.environ["GITHUB_ENV"], "a") as f:
+              f.write(f"RUN_ID={found}\n")
           PY
 
       - name: Download the approved video

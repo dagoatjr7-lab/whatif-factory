@@ -39,6 +39,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends ffmpeg
       - name: Narrate and align
         run: |
+          python -c "import os,re,sys;sys.exit(0 if re.fullmatch(r'[a-z0-9-]+', os.environ['ID']) else 1)" || { echo "bad episode id"; exit 1; }
           mkdir -p /tmp/episode-ref
           if [ -f "engine/src/videos/$ID/words.json" ]; then
             cp "engine/src/videos/$ID/words.json" /tmp/episode-ref/words.json
@@ -61,6 +62,10 @@ jobs:
           assert seconds >= config.MIN_SECONDS, f"{i}: {seconds:.1f}s is under the minute floor"
           words = json.load(open(f"episodes/{i}/words.json", encoding="utf-8"))
           assert words and words[-1]["e"] > 0
+          # The take is fitted to end ~1.6 s before the last frame; reject a
+          # response that lands far outside that window instead of shipping gaps.
+          assert seconds - 3 <= words[-1]["e"] <= seconds - 0.5, \
+              f"narration ends at {words[-1]['e']:.1f}s in a {seconds:.1f}s episode"
           print(f"{i}: {seconds:.1f}s, {len(words)} timed words")
           PY
       - name: Save the narration without triggering every episode
