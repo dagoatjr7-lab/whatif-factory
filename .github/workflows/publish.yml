@@ -38,7 +38,7 @@ on:
         default: "private"
 
 permissions:
-  contents: read
+  contents: write
   actions: read
 
 jobs:
@@ -91,8 +91,22 @@ jobs:
         run: |
           FILE=$(find out -name final.mp4 -print -quit)
           echo "file: $FILE"
-          python -m factory.publish --platform "$PLATFORM" --file "$FILE" \
-            --title "$TITLE" --description "$DESCRIPTION" --privacy "$PRIVACY"
+          OUT=$(python -m factory.publish --platform "$PLATFORM" --file "$FILE" \
+            --title "$TITLE" --description "$DESCRIPTION" --privacy "$PRIVACY")
+          echo "$OUT"
+          RID=$(printf '%s\n' "$OUT" | sed -n 's/^REMOTE_ID=//p' | tail -1)
+          python -m factory.publish --mark --id "$ID" --platform "$PLATFORM" --remote-id "$RID"
+
+      - name: Record the manual post
+        if: success()
+        run: |
+          git config user.name "whatif-bot"
+          git config user.email "whatif-bot@users.noreply.github.com"
+          git add data/published*.jsonl 2>/dev/null || true
+          if ! git diff --cached --quiet; then
+            git commit -qm "[skip ci] Manual publish: $ID to $PLATFORM"
+            for i in 1 2 3 4; do git pull --rebase -q && git push -q && break; sleep $((i*5)); done
+          fi
 
       - name: Tell the owner
         if: always()

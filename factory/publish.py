@@ -110,16 +110,24 @@ def ready(platform: str) -> bool:
     return all(config.env(n) for n in names)
 
 
-def published_keys() -> set[str]:
-    if not PUBLISHED_FILE.exists():
-        return set()
+def published_file(platform: str) -> Path:
+    # One ledger per platform, so the two matrix jobs never fight over one file.
+    return config.DATA_DIR / f"published-{platform}.jsonl"
+
+
+def published_keys(platform: str) -> set[str]:
     keys = set()
-    for line in PUBLISHED_FILE.read_text(encoding="utf-8").splitlines():
-        try:
-            row = json.loads(line)
-            keys.add(f"{row.get('platform')}:{row.get('id')}")
-        except (json.JSONDecodeError, TypeError):
+    for path in [published_file(platform), PUBLISHED_FILE]:
+        if not path.exists():
             continue
+        for line in path.read_text(encoding="utf-8").splitlines():
+            try:
+                row = json.loads(line)
+            except (json.JSONDecodeError, TypeError):
+                continue
+            if path is PUBLISHED_FILE and row.get("platform") != platform:
+                continue
+            keys.add(f"{platform}:{row.get('id')}")
     return keys
 
 
@@ -129,7 +137,7 @@ def next_approved(platform: str) -> str:
         return ""
     from . import approvals
 
-    sent = published_keys()
+    sent = published_keys(platform)
     seen = set()
     for row in reversed(approvals.decisions()):
         vid = str(row.get("id", ""))
@@ -147,10 +155,11 @@ def next_approved(platform: str) -> str:
 def mark_published(vid: str, platform: str, remote_id: str = "") -> None:
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,120}", vid):
         raise ValueError("unsafe video id")
-    PUBLISHED_FILE.parent.mkdir(parents=True, exist_ok=True)
+    target = published_file(platform)
+    target.parent.mkdir(parents=True, exist_ok=True)
     row = {"id": vid, "platform": platform, "remote_id": remote_id,
            "at": dt.datetime.now(dt.timezone.utc).isoformat()}
-    with PUBLISHED_FILE.open("a", encoding="utf-8") as f:
+    with target.open("a", encoding="utf-8") as f:
         f.write(json.dumps(row, ensure_ascii=False) + "\n")
 
 
@@ -303,9 +312,10 @@ def main(argv=None) -> int:
         return 2
     try:
         if a.platform == "tiktok":
-            tiktok_inbox(a.file, a.title or a.file.stem)
+            remote = tiktok_inbox(a.file, a.title or a.file.stem)
         else:
-            youtube_upload(a.file, a.title or a.file.stem, a.description, a.privacy)
+            remote = youtube_upload(a.file, a.title or a.file.stem, a.description, a.privacy)
+        print(f"REMOTE_ID={remote}")
     except PublishOff as e:
         print(f"refused: {e}", file=sys.stderr)
         return 3
