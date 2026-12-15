@@ -28,9 +28,9 @@ export const Captions: React.FC<{ wide?: boolean }> = ({ wide }) => {
   if (!g) return null;
   const k = Math.min(1, (t - (g.a - 0.05)) * FPS / 4), pop = 0.82 + 0.18 * (1 - (1 - k) ** 3);
   return (
-    <AbsoluteFill style={{ justifyContent: "flex-start", alignItems: "center", paddingTop: wide ? 800 : 1250 }}>
-      <div style={{ transform: `scale(${pop})`, textAlign: "center", maxWidth: wide ? 1500 : 940, lineHeight: 1.05,
-        fontFamily: '"Arial Black", "Segoe UI Black", Impact, sans-serif', fontWeight: 900, fontSize: wide ? 68 : 80, letterSpacing: 1,
+    <AbsoluteFill style={{ justifyContent: "flex-start", alignItems: "center", paddingTop: wide ? 800 : 1180 }}>
+      <div style={{ transform: `scale(${pop})`, textAlign: "center", maxWidth: wide ? 1500 : 1000, lineHeight: 1.05,
+        fontFamily: '"Arial Black", "Segoe UI Black", Impact, sans-serif', fontWeight: 900, fontSize: wide ? 84 : 104, letterSpacing: 1,
         WebkitTextStroke: "18px #241726", paintOrder: "stroke fill", textTransform: "uppercase" }}>
         {g.words.map((w, i) => (
           <span key={i} style={{ color: t >= w.s - 0.03 ? (t < w.e + 0.05 ? "#ffe14a" : "#ffffff") : "#ffffff", marginRight: i < g.words.length - 1 ? 22 : 0 }}>

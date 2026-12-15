@@ -196,7 +196,12 @@ export const kickAt = (t: number) => {
 /** wind shake in the storm shots (flip-sign jitter, small) */
 const windShake = (f: number) => (f >= F.hits && f < F.oceans - 8 ? 0.18 * (f % 2 ? -1 : 1) : 0);
 export const camAt = (id: number, f: number): Cam => {
-  const c = run(CAMS[id], f), a = kickAt(T(f)) + windShake(f);
+  const c0 = run(CAMS[id], f);
+  // Reference look (owner, 2026-12-15): a tighter lens on town shots crops the
+  // empty foreground and puts the cast big in frame, like the reference video.
+  // Space shots keep their framing; zooming (not dollying) cannot clip geometry.
+  const c = c0.pos[0] > SPACE_X ? c0 : { ...c0, fov: c0.fov * 0.72 };
+  const a = kickAt(T(f)) + windShake(f);
   if (!a) return c;
   const d: V3 = [c.look[0] - c.pos[0], c.look[1] - c.pos[1], c.look[2] - c.pos[2]];
   const L = Math.hypot(...d), h = Math.hypot(d[0], d[2]) || 1;
