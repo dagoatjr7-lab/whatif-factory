@@ -51,7 +51,8 @@ def preview_copy(video: Path) -> Path:
     return small
 
 
-def send_video(video: Path, vid_id: str, caption: str) -> None:
+def send_video(video: Path, vid_id: str, caption: str):
+    """Returns the Telegram response (or None); callers must check it."""
     import json
     buttons = {"inline_keyboard": [[
         {"text": "✅ Approve", "callback_data": f"approve:{vid_id}"},
@@ -59,5 +60,5 @@ def send_video(video: Path, vid_id: str, caption: str) -> None:
         {"text": "🔁 Redo", "callback_data": f"redo:{vid_id}"},
     ]]}
     with open(preview_copy(video), "rb") as f:
-        _api("sendVideo", data={"caption": caption[:1000], "supports_streaming": "true",
+        return _api("sendVideo", data={"caption": caption[:1000], "supports_streaming": "true",
                                 "reply_markup": json.dumps(buttons)}, files={"video": f})
