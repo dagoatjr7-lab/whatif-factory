@@ -49,12 +49,16 @@ jobs:
           from factory import notify
           i = os.environ["ID"]
           e = json.load(open(f"episodes/{i}/episode.json", encoding="utf-8"))
-          v = Path(f"out/{i}/final.mp4")
-          if not v.is_file():
+          # download-artifact extracts the zip under out/, preserving its
+          # internal out/<id>/ paths, so locate the files instead of assuming.
+          found = list(Path("out").rglob("final.mp4"))
+          if not found:
               raise SystemExit(f"no final.mp4 in artifact for {i}")
-          report = Path(f"out/{i}/qa/report.md")
+          v = found[0]
+          reports = list(Path("out").rglob("report.md"))
+          report = reports[0] if reports else None
           head = ""
-          if report.exists():
+          if report is not None and report.exists():
               lines = [l.strip() for l in report.read_text(encoding="utf-8").splitlines() if l.strip()]
               head = " | ".join(lines[1:4])
           cap = (f"{e['title']}\n{float(e['frames'])/float(e['fps']):.0f} s, "
