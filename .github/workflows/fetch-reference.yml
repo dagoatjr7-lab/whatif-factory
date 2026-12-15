@@ -1,0 +1,67 @@
+name: Fetch a Telegram reference video
+
+# The owner sends reference videos to the factory bot on Telegram. This pulls
+# the newest video/document message from the owner's chat, prints its caption,
+# and stores the file as a short-lived workflow artifact for the agent to
+# download and review. Nothing is committed to the repo.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+    steps:
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -q requests
+      - name: Download the newest sent video
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          import requests
+          token = os.environ["TELEGRAM_BOT_TOKEN"]
+          chat = os.environ["TELEGRAM_CHAT_ID"]
+          api = f"https://api.telegram.org/bot{token}"
+          updates = requests.get(api + "/getUpdates", params={
+              "timeout": 0, "limit": 100,
+              "allowed_updates": '["message"]'}, timeout=60).json()
+          candidates = []
+          for u in updates.get("result", []):
+              m = u.get("message") or {}
+              if str((m.get("chat") or {}).get("id", "")) != str(chat):
+                  continue
+              f = m.get("video")
+              kind = "video"
+              if not f and (m.get("document") or {}).get("mime_type", "").startswith("video/"):
+                  f, kind = m["document"], "document"
+              if f:
+                  candidates.append((m.get("date", 0), f, m.get("caption", ""), kind))
+          if not candidates:
+              raise SystemExit("no video messages from the owner chat in pending updates")
+          candidates.sort(key=lambda c: c[0])
+          date, f, caption, kind = candidates[-1]
+          print(f"newest {kind}: file_id={f['file_id'][:12]}... size={f.get('file_size')} caption={caption!r}")
+          info = requests.get(api + "/getFile", params={"file_id": f["file_id"]}, timeout=60).json()
+          path = info["result"]["file_path"]
+          data = requests.get(f"https://api.telegram.org/file/bot{token}/{path}", timeout=600)
+          data.raise_for_status()
+          out = Path("reference-download")
+          out.mkdir(exist_ok=True)
+          dest = out / (Path(path).name or "reference.mp4")
+          dest.write_bytes(data.content)
+          print(f"saved {dest} ({len(data.content)} bytes), caption: {caption}")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reference-video
+          path: reference-download/
+          retention-days: 7
+          if-no-files-found: error
