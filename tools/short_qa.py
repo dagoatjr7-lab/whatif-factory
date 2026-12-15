@@ -11,7 +11,15 @@ vid, out = sys.argv[1], sys.argv[2]
 meta = json.load(open(sys.argv[3])) if len(sys.argv) > 3 else {}
 shots = meta.get("shots", [])
 planned = set()
-for a, b in meta.get("xfade", []) + meta.get("planned", []) + ([meta["flash"]] if "flash" in meta else []):
+# "flash" arrives two ways: an [a, b] range (older shots.json) or a flat list
+# of flash frames from episode.json (e.g. sunwest [310, 473], spin [112]).
+_flash = meta.get("flash", [])
+_flash_ranges = []
+if _flash and all(isinstance(x, (list, tuple)) for x in _flash):
+    _flash_ranges = [(int(a), int(b)) for a, b in _flash]
+elif _flash and all(isinstance(x, int) for x in _flash):
+    _flash_ranges = [(f, f + 3) for f in _flash]  # flashes last 4 frames
+for a, b in meta.get("xfade", []) + meta.get("planned", []) + _flash_ranges:
     planned.update(range(a - 1, b + 1))
 for s in shots:
     planned.update((s["a"] - 1, s["a"]))

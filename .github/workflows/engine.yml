@@ -118,6 +118,13 @@ jobs:
           cp "episodes/$ID/narration.mp3" "out/$ID/narration.mp3"
           ffmpeg -y -v error -i "episodes/$ID/narration.mp3" -ar 48000 -ac 1 "out/$ID/voice.wav"
           cp "episodes/$ID/words.json" "out/$ID/words.json"
+          # Soundtrack scripts import each other (spin imports sunwest's score),
+          # so every episode's timings must exist under out/, not just this one.
+          for d in episodes/*/; do
+            n=$(basename "$d")
+            mkdir -p "out/$n"
+            cp "$d/words.json" "out/$n/words.json" 2>/dev/null || true
+          done
           python3 - <<'PY'
           import json, os
           i = os.environ["ID"]
@@ -132,9 +139,11 @@ jobs:
 
       - name: Soundtrack
         run: |
+          set -o pipefail
           python3 -m pip install --quiet numpy scipy
           AUDIO=$(python3 -c "import json,os;print(json.load(open(f'episodes/{os.environ[\"ID\"]}/episode.json'))['audio_script'])")
           ( cd "$(dirname "$AUDIO")" && python3 "$(basename "$AUDIO")" ) 2>&1 | tail -5
+          test -s "out/$ID/audio/mix.wav"
 
       - name: WebGL check
         working-directory: engine
@@ -166,6 +175,7 @@ jobs:
             -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 256k -shortest "out/$ID/final.mp4"
           ffprobe -v error -show_entries stream=codec_type,width,height,r_frame_rate:format=duration,size \
             -of default=nw=1 "out/$ID/final.mp4"
+          mkdir -p "out/$ID/qa"
           python3 tools/short_qa.py "out/$ID/final.mp4" "out/$ID/qa" "out/$ID/shots.json" \
             | tee "out/$ID/qa/report.md"
 

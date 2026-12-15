@@ -32,7 +32,14 @@ SHOTS = [(0, 84, "promenade"), (84, 189, "space"), (189, 310, "promenade"), (310
          (473, 603, "sea"), (603, 848, "space"), (848, 1112, "space"), (1112, 1400, "promenade"),
          (1400, 1860, "promenade")]
 CUTS = [84, 189, 310, 473, 603, 848, 1112, 1400]
-WORDS = json.load(open(os.path.join(STORY, "words.json"), encoding="utf8"))
+try:
+    WORDS = json.load(open(os.path.join(STORY, "words.json"), encoding="utf8"))
+except OSError:
+    # Other episodes import this module for the score; never crash them.
+    try:
+        WORDS = json.load(open(os.path.join(ROOT, "episodes", "sunwest", "words.json"), encoding="utf8"))
+    except OSError:
+        WORDS = []
 CUES = []
 
 

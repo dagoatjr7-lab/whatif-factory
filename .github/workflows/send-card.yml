@@ -1,0 +1,64 @@
+name: Send an approval card
+
+# Re-sends the Telegram Approve/Reject/Redo card for a finished render whose
+# card step was skipped (e.g. a QA-step failure after the video itself was
+# fine). Downloads final.mp4 from the render run's artifact; the owner still
+# has to tap Approve before anything can publish.
+on:
+  workflow_dispatch:
+    inputs:
+      id:
+        description: "Episode id, e.g. sunwest"
+        required: true
+      run_id:
+        description: "Engine run that produced the final.mp4 artifact"
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  card:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ID: ${{ inputs.id }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -q requests
+      - name: Fetch the finished video
+        uses: actions/download-artifact@v4
+        with:
+          name: episode-${{ inputs.id }}
+          path: out
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+      - name: Send the card
+        run: |
+          python3 - <<'PY'
+          import json, os
+          if not os.environ.get("TELEGRAM_BOT_TOKEN") or not os.environ.get("TELEGRAM_CHAT_ID"):
+              print("telegram not configured; skipping")
+              raise SystemExit(0)
+          from pathlib import Path
+          from factory import notify
+          i = os.environ["ID"]
+          e = json.load(open(f"episodes/{i}/episode.json", encoding="utf-8"))
+          v = Path(f"out/{i}/final.mp4")
+          if not v.is_file():
+              raise SystemExit(f"no final.mp4 in artifact for {i}")
+          report = Path(f"out/{i}/qa/report.md")
+          head = ""
+          if report.exists():
+              lines = [l.strip() for l in report.read_text(encoding="utf-8").splitlines() if l.strip()]
+              head = " | ".join(lines[1:4])
+          cap = (f"{e['title']}\n{float(e['frames'])/float(e['fps']):.0f} s, "
+                 f"{len(e['shots'])} shots, rendered in the cloud.\n{head}\n\nNothing is published until you say so.")
+          notify.send_video(v, e["id"], cap)
+          print("sent to telegram")
+          PY
