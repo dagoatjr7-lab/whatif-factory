@@ -35,7 +35,7 @@ on:
       privacy:
         description: "YouTube only: private | unlisted | public"
         required: false
-        default: "private"
+        default: "public"
 
 permissions:
   contents: write

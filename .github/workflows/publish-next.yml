@@ -97,7 +97,7 @@ jobs:
         run: |
           FILE=$(find out -name final.mp4 -print -quit)
           TITLE=$(python -c "import json,os;print(json.load(open(f\"episodes/{os.environ['ID']}/episode.json\"))[\"title\"])")
-          OUT=$(python -m factory.publish --platform "$PLATFORM" --file "$FILE" --title "$TITLE" --privacy private)
+          OUT=$(python -m factory.publish --platform "$PLATFORM" --file "$FILE" --title "$TITLE" --privacy public)
           echo "$OUT"
           RID=$(printf '%s\n' "$OUT" | sed -n 's/^REMOTE_ID=//p' | tail -1)
           python -m factory.publish --mark --id "$ID" --platform "$PLATFORM" --remote-id "$RID"

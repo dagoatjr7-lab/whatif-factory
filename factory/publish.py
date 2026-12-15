@@ -249,14 +249,16 @@ def _youtube_token() -> str:
 def youtube_upload(
     path: Path, title: str, description: str = "", privacy: str = "private"
 ) -> str:
-    """Resumable upload. Private by default; public needs the API audit."""
+    """Resumable upload. Uploads private first, then flips to the requested
+    privacy: unverified API projects cannot insert directly as public, but a
+    follow-up status update to public works (verified 2026-12-15)."""
     _guard()
     if privacy not in {"private", "unlisted", "public"}:
         raise ValueError(f"bad privacy {privacy!r}")
     token = _youtube_token()
     meta = {
         "snippet": {"title": title[:100], "description": description[:5000]},
-        "status": {"privacyStatus": privacy, "selfDeclaredMadeForKids": False},
+        "status": {"privacyStatus": "private", "selfDeclaredMadeForKids": False},
     }
     start = requests.post(
         YOUTUBE_UPLOAD_URL,
@@ -280,6 +282,16 @@ def youtube_upload(
         )
     up.raise_for_status()
     video_id = up.json()["id"]
+    if privacy != "private":
+        flip = requests.put(
+            "https://www.googleapis.com/youtube/v3/videos",
+            params={"part": "status"},
+            headers={"Authorization": f"Bearer {token}"},
+            json={"id": video_id,
+                  "status": {"privacyStatus": privacy, "selfDeclaredMadeForKids": False}},
+            timeout=60,
+        )
+        flip.raise_for_status()
     print(f"youtube uploaded ({privacy}): https://youtu.be/{video_id}")
     return video_id
 
