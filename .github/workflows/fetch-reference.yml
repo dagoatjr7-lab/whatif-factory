@@ -34,6 +34,11 @@ jobs:
           updates = requests.get(api + "/getUpdates", params={
               "timeout": 0, "limit": 100,
               "allowed_updates": '["message"]'}, timeout=60).json()
+          print(f"updates returned: {len(updates.get('result', []))}, ok={updates.get('ok')}")
+          for u in updates.get("result", []):
+              m = u.get("message") or {}
+              kinds = [k for k in ("video", "document", "photo", "animation", "text") if m.get(k)]
+              print(f"update {u.get('update_id')} chat={(m.get('chat') or {}).get('id')} types={kinds} caption={str(m.get('caption') or m.get('text') or '')[:80]!r}")
           candidates = []
           for u in updates.get("result", []):
               m = u.get("message") or {}
