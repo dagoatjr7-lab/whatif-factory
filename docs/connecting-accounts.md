@@ -125,19 +125,26 @@ and you test it on one video with `privacyStatus=private` / `SELF_ONLY` first.
 
 ## What is already built
 
-`factory/publish.py` exists now, with a TikTok (inbox draft) and a YouTube (resumable) adapter, and
-`.github/workflows/publish.yml` runs one of them by hand. Nothing can post yet, by design:
+`factory/publish.py` exists now, with a TikTok (inbox draft) and a YouTube (resumable) adapter,
+`.github/workflows/publish.yml` runs one of them by hand, and `.github/workflows/publish-next.yml`
+repeats it every 30 minutes for the latest approved, not-yet-sent video per platform.
 
-```
-python -m factory.publish --check    # what is wired up, no network
-```
+Status as of 2026-12-15:
 
-To make the first real post, only two things are missing:
+- **YouTube**: OAuth client created, owner account added as a test user, authorization completed.
+  `YOUTUBE_CLIENT_ID/SECRET/REFRESH_TOKEN` are in GitHub Secrets. Uploads land **private** until the
+  YouTube API audit clears the project.
+- **TikTok**: app + sandbox (`whatif-test`) created with Login Kit and Content Posting API
+  (`video.upload`); @actuallyhappened3d connected as sandbox target user and OAuth scopes granted.
+  `TIKTOK_CLIENT_KEY/SECRET/REFRESH_TOKEN` in GitHub Secrets currently hold the **sandbox** pair.
+  A sandbox draft upload of a real episode was verified end-to-end (`SEND_TO_USER_INBOX`).
+  Production review still needs a demo video in the portal form; afterwards the production
+  key/secret pair must be re-stored.
+- **Public pages**: terms and privacy are live at
+  `https://dagoatjr7-lab.github.io/whatif-factory/`, and TikTok verified that URL prefix.
 
-1. **Credentials** for one platform, in GitHub Secrets (names are listed in the docstring):
-   `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`, `TIKTOK_REFRESH_TOKEN` for TikTok.
-2. **The lock**: `PUBLISHING_ENABLED = True` in `factory/config.py`, a one-line change I only make
-   when you say "turn publishing on".
+The only gate left is **the lock**: `PUBLISHING_ENABLED = True` in `factory/config.py`, a one-line
+change I only make when you say "turn publishing on".
 
 Even then, the Publish workflow refuses unless the video's Telegram card was tapped **Approve**
 (the latest decision in `data/approvals.jsonl` must be `approve`). A later Reject blocks it again.
