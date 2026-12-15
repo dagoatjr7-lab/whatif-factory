@@ -185,7 +185,10 @@ def tiktok_inbox(path: Path, title: str) -> str:
     """Upload to the TikTok inbox as a draft. The owner taps Post."""
     _guard()
     size = path.stat().st_size
-    chunks = max(1, math.ceil(size / CHUNK))
+    # TikTok rejects a declared chunk larger than the file itself, so a
+    # sub-50MB video uploads as one chunk of exactly its own size.
+    chunk_size = min(CHUNK, size)
+    chunks = max(1, math.ceil(size / chunk_size))
     token = _tiktok_token()
     r = requests.post(
         TIKTOK_INBOX_URL,
@@ -194,7 +197,7 @@ def tiktok_inbox(path: Path, title: str) -> str:
             "source_info": {
                 "source": "FILE_UPLOAD",
                 "video_size": size,
-                "chunk_size": CHUNK,
+                "chunk_size": chunk_size,
                 "total_chunk_count": chunks,
             }
         },
@@ -209,8 +212,8 @@ def tiktok_inbox(path: Path, title: str) -> str:
 
     with path.open("rb") as f:
         for i in range(chunks):
-            blob = f.read(CHUNK)
-            start = i * CHUNK
+            blob = f.read(chunk_size)
+            start = i * chunk_size
             end = start + len(blob) - 1
             put = requests.put(
                 upload_url,
