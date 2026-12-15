@@ -17,7 +17,9 @@ OUT_DIR = ROOT / "out"              # finished videos (not committed)
 # ---------------------------------------------------------------- SAFETY LOCK
 # LOCK 1 of 3. While this is False, no code in this project will publish
 # anything anywhere. Only change it when the owner says "turn publishing on".
-PUBLISHING_ENABLED = False
+# Owner said turn publishing on / post it on 2026-12-15 after grading the
+# videos against the reference; Spin approved by the owner the same day.
+PUBLISHING_ENABLED = True
 
 # ---------------------------------------------------------------- KILL SWITCH
 # LOCK 2 of 3. If this file exists, nothing writes, renders or speaks until
