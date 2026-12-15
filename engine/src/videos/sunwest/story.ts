@@ -163,14 +163,14 @@ const CAMS: Record<number, Key[]> = {
   ],
   8: [
     // back on the promenade, closer each time, the sun still coming up out of the wrong sea
-    { f: 1112, s: (f) => dolly([0.7, 1.5, -15], [-0.15, 1.95, 22], pushK(f, 1112, 0.0022, 0.004, 44), { fov: 46, roll: 0.01 }) },
-    { f: 1200, cut: true, s: (f) => dolly([0.4, 1.4, -8.5], [-0.3, 1.75, 26], pushK(f, 1200, 0.0018, 0.004, 36), { fov: 44, roll: -0.015 }) },
+    { f: 1112, s: (f) => dolly([0.7, 1.5, -15], [-0.15, 1.95, 22], pushK(f, 1112, 0.0012, 0.002, 44), { fov: 46, roll: 0.01 }) },
+    { f: 1200, cut: true, s: (f) => dolly([0.4, 1.5, -17], [-0.3, 1.7, 20], pushK(f, 1200, 0.0014, 0.003, 36), { fov: 44, roll: -0.015 }) },
     { f: 1278, cut: true, s: (f) => dolly([1.4, 1.75, -22], [-0.2, 2.3, 30], pushK(f, 1278, 0.0016, 0.003, 40), { fov: 50, roll: 0.02 }) },
   ],
   9: [
     // the coda: closer still, then let the film open back out onto the sea it started on
-    { f: 1400, s: (f) => dolly([0.3, 1.45, -7], [-0.1, 1.9, 24], pushK(f, 1400, 0.0016, 0.003, 36), { fov: 44, roll: -0.008 }) },
-    { f: 1690, cut: true, s: (f) => dolly([1.2, 2.4, -34], [-0.1, 2.2, 26], pushK(f, 1690, -0.0011, 0.002, 44), { fov: 50, roll: 0.01 }) },
+    { f: 1400, s: (f) => dolly([0.3, 1.55, -14], [-0.1, 1.75, 14], pushK(f, 1400, 0.0005, 0.0015, 30), { fov: 44, roll: -0.008 }) },
+    { f: 1690, cut: true, s: (f) => dolly([0.1, 1.75, -11.5], [0.1, 1.5, 14], pushK(f, 1690, -0.0006, 0.001, 30), { fov: 50, roll: 0.01 }) },
   ],
 };
 
