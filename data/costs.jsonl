@@ -10,3 +10,4 @@
 {"date": "2026-12-19", "kind": "llm_call", "credits": 0.0, "provider": "_cloudflare", "note": "AI call 10/80"}
 {"date": "2026-12-19", "kind": "llm_call", "credits": 0.0, "provider": "_cloudflare", "note": "AI call 11/80"}
 {"date": "2026-12-19", "kind": "llm_call", "credits": 0.0, "provider": "_cloudflare", "note": "AI call 12/80"}
+{"date":"2026-12-19","kind":"video","id":"what-if-the-internet-was-invented-in-1800","voice":"elevenlabs","credits":582,"duration":75.3}
