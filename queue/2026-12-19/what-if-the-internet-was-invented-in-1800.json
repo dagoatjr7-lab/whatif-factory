@@ -1,0 +1,157 @@
+{
+  "title": "What If the Internet was Invented in 1800?",
+  "on_screen_hook": "Internet in 1800?",
+  "mood": "eerie",
+  "scenes": [
+    {
+      "text": "What if the Internet sprouted in 1800?",
+      "visual": "Steam‑powered telegraph tower, brass cables, 19th‑century London, dim candlelight, close‑up",
+      "type": "ai",
+      "stock_query": "",
+      "sfx": "none",
+      "emphasis": true
+    },
+    {
+      "text": "You’d be sending packets through steam‑powered telegraphs, not cables.",
+      "visual": "Illustrated packet of ink‑stamped paper traveling along a brass wire, 1800s, sepia tone",
+      "type": "ai",
+      "stock_query": "",
+      "sfx": "none",
+      "emphasis": false
+    },
+    {
+      "text": "Imagine Morse code buzzing through brass wires across the continent.",
+      "visual": "",
+      "type": "stock",
+      "stock_query": "Morse code in action",
+      "sfx": "none",
+      "emphasis": false
+    },
+    {
+      "text": "Governments would trade secrets in encoded telegrams, while merchants ordered goods instantly.",
+      "visual": "19th‑century telegraph office, bustling clerks, parchment, ink, 1800s city street",
+      "type": "ai",
+      "stock_query": "",
+      "sfx": "none",
+      "emphasis": false
+    },
+    {
+      "text": "But the lack of electricity would slow the network to a sluggish horse‑power.",
+      "visual": "Steam engine powering a telegraph, slow mechanical relay, soot‑dark background",
+      "type": "ai",
+      "stock_query": "",
+      "sfx": "none",
+      "emphasis": false
+    },
+    {
+      "text": "A solar flare could wipe the entire network, leaving towns in blackout.",
+      "visual": "",
+      "type": "stock",
+      "stock_query": "Lightning strike over telegraph network",
+      "sfx": "riser",
+      "emphasis": false
+    },
+    {
+      "text": "Suddenly, a lightning strike turns the network into a global blackout.",
+      "visual": "",
+      "type": "stock",
+      "stock_query": "Lightning strike over telegraph network",
+      "sfx": "boom",
+      "emphasis": true
+    },
+    {
+      "text": "The world would crumble, trade halted, revolutions sparked by a single spark.",
+      "visual": "Blackout city grid, people in darkness, steam trains halted, 1800s, low light",
+      "type": "ai",
+      "stock_query": "",
+      "sfx": "none",
+      "emphasis": false
+    },
+    {
+      "text": "Researchers would have had to invent packet switching using ink‑stamped paper before computers existed.",
+      "visual": "Mechanical relay board, ink‑stamped paper, brass gears, 1800s laboratory",
+      "type": "ai",
+      "stock_query": "",
+      "sfx": "none",
+      "emphasis": false
+    },
+    {
+      "text": "They’d develop a primitive TCP/IP stack on mechanical relays, a slow but reliable system.",
+      "visual": "Illustrated diagram of mechanical TCP/IP, brass relays, 19th‑century schematic, sepia",
+      "type": "ai",
+      "stock_query": "",
+      "sfx": "none",
+      "emphasis": false
+    },
+    {
+      "text": "Public access would be via telegraph offices, not smartphones, making the web a dusty library.",
+      "visual": "19th‑century library, shelves of printed hypertext cards, people reading with quills",
+      "type": "ai",
+      "stock_query": "",
+      "sfx": "none",
+      "emphasis": false
+    },
+    {
+      "text": "Even the World Wide Web would be a collection of printed hypertext cards, linked by handwritten index cards.",
+      "visual": "Stack of printed hypertext cards, index cards, inked handwriting, 1800s study, warm light",
+      "type": "ai",
+      "stock_query": "",
+      "sfx": "none",
+      "emphasis": false
+    },
+    {
+      "text": "The first email would be a handwritten note sent through a teleprinter, delayed by days.",
+      "visual": "Teleprinter machine, inked paper, 1800s office, a handwritten email, steam clock",
+      "type": "ai",
+      "stock_query": "",
+      "sfx": "none",
+      "emphasis": false
+    },
+    {
+      "text": "In reality, the internet didn’t exist until the mid‑20th century, but its roots trace back to telegraphy.",
+      "visual": "",
+      "type": "ai",
+      "stock_query": "",
+      "sfx": "none",
+      "emphasis": true
+    }
+  ],
+  "claims": [
+    {
+      "claim": "The internet is the global system of interconnected computer networks that uses TCP/IP.",
+      "source": "https://en.wikipedia.org/wiki/Internet"
+    },
+    {
+      "claim": "Telegraphy is the long-distance transmission of messages using symbolic codes.",
+      "source": "https://en.wikipedia.org/wiki/Telegraphy"
+    },
+    {
+      "claim": "Morse code was adopted as the international standard in 1865.",
+      "source": "https://en.wikipedia.org/wiki/Telegraphy"
+    },
+    {
+      "claim": "Packet switching started in the early 1960s.",
+      "source": "https://en.wikipedia.org/wiki/Internet"
+    },
+    {
+      "claim": "The internet did not exist until the mid‑20th century.",
+      "source": "https://en.wikipedia.org/wiki/Internet"
+    }
+  ],
+  "hashtags": [
+    "whatif",
+    "internet",
+    "history",
+    "telegraph",
+    "science",
+    "future"
+  ],
+  "captions": {
+    "youtube_title": "What If the Internet Started in 1800? 🤔",
+    "youtube_description": "Imagine a world where the internet was born in the age of steam and telegraphs. Discover how it could have reshaped history.",
+    "tiktok": "Could the internet have been a telegraph? Drop your thoughts below!",
+    "instagram": "What if the web was a dusty library? How would that change us? Comment below!"
+  },
+  "fact_check": "pass",
+  "writer": "backup-ai"
+}
